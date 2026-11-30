@@ -93,7 +93,11 @@ html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; -
   let hideT;
   function showClose() { top.classList.remove('hide'); clearTimeout(hideT); hideT = setTimeout(hideClose, 3500); }
   function hideClose() { top.classList.add('hide'); clearTimeout(hideT); }
-  const leave = () => { location.href = '/'; };
+  // Im TV-Modus läuft der Player eingebettet in tv.html: dann zurück zur TV-Übersicht statt zur Startseite
+  const embedded = window.parent !== window;
+  const leave = () => { if (embedded) parent.postMessage({ type: 'player-home' }, location.origin); else location.href = '/'; };
+  // Zurück-Taste: Escape am Computer, „Zurück“ auf TV-Fernbedienungen (je nach Hersteller verschieden)
+  const isBackKey = (e) => e.key === 'Escape' || e.key === 'GoBack' || e.key === 'BrowserBack' || e.keyCode === 461 || e.keyCode === 10009 || (embedded && e.key === 'Backspace');
   $('close').addEventListener('click', leave);
   function inCorner(x, y) {
     const size = Math.max(100, innerWidth * 0.1);
@@ -120,22 +124,28 @@ html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; -
       target.dispatchEvent(ev);
     }
   }
-  function go(dir) {
+  // Manche Dateien ignorieren Eingaben, solange ihr Folienübergang läuft. Kommt nichts an, wird es nach
+  // kurzer Pause genau einmal wiederholt, damit schnelles Tippen nicht verloren geht.
+  function go(dir, retry) {
     let doc; try { doc = frame.contentDocument; } catch (e) { return; }
     if (!doc) return;
     let changed = false;
     const mo = new MutationObserver(() => { changed = true; });
     mo.observe(doc.documentElement, { subtree: true, attributes: true, childList: true, characterData: true });
-    const win = frame.contentWindow, sx = win.scrollX, sy = win.scrollY;
+    const win = frame.contentWindow, sx = win.scrollX, sy = win.scrollY, hash = win.location.hash;
+    const moved = () => changed || win.scrollX !== sx || win.scrollY !== sy || win.location.hash !== hash;
     key(doc, dir > 0 ? 'ArrowRight' : 'ArrowLeft', dir > 0 ? 39 : 37);
     setTimeout(() => {
-      mo.disconnect();
       DeckTools.hideChrome(doc);
-      if (changed || win.scrollX !== sx || win.scrollY !== sy) return;
+      if (moved()) { mo.disconnect(); return; }
       // Ersatz: Klick in die linke/rechte Hälfte der Folie weiterreichen
       const x = crop.x + crop.w * (dir > 0 ? 0.8 : 0.2), y = crop.y + crop.h / 2;
       const el = doc.elementFromPoint(x, y);
       if (el) el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: x, clientY: y, view: win }));
+      setTimeout(() => {
+        const ok = moved(); mo.disconnect();
+        if (!ok && !retry) setTimeout(() => go(dir, true), 350);
+      }, 150);
     }, 150);
   }
 
@@ -146,7 +156,8 @@ html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; -
   function hook(win) {
     if (!win || win.__playerHooked) return;
     win.__playerHooked = true;
-    let sx = 0, sy = 0, swiped = false;
+    let sx = 0, sy = 0, st = 0, swiped = false, lastTouchTap = 0;
+    const toScreen = (cx, cy) => { const r = clip.getBoundingClientRect(); return [r.left + (cx - crop.x) * k, r.top + (cy - crop.y) * k]; };
     const pass = (e) => !e.isTrusted || (e.target && e.target.closest && e.target.closest(INTERACTIVE));
     const swallow = (e) => { if (!pass(e)) e.stopImmediatePropagation(); };
     ['mousemove', 'mouseover', 'mouseout', 'mousedown', 'mouseup', 'pointermove', 'pointerover', 'pointerout',
@@ -154,22 +165,32 @@ html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; -
       .forEach((t) => win.addEventListener(t, swallow, { capture: true, passive: true }));
     win.addEventListener('touchstart', (e) => {
       if (pass(e)) return;
-      const t = e.changedTouches[0]; sx = t.clientX; sy = t.clientY; swiped = false;
+      const t = e.changedTouches[0]; sx = t.clientX; sy = t.clientY; st = Date.now(); swiped = false;
       e.stopImmediatePropagation();
     }, { capture: true, passive: true });
+    // Tipp und Wischen direkt beim Loslassen auswerten. Auf dem iPad schickt Safari bei einem Tipp auf eine
+    // Fläche ohne eigenen Klick-Handler gar kein „click“; darauf darf sich der Player nicht verlassen.
     win.addEventListener('touchend', (e) => {
       if (pass(e)) return;
-      const t = e.changedTouches[0], dx = (t.clientX - sx) * k, dy = (t.clientY - sy) * k;
-      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) { swiped = true; go(dx < 0 ? 1 : -1); }
       e.stopImmediatePropagation();
+      const t = e.changedTouches[0], dx = (t.clientX - sx) * k, dy = (t.clientY - sy) * k;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) { swiped = true; go(dx < 0 ? 1 : -1); return; }
+      if (Math.abs(dx) < 15 && Math.abs(dy) < 15 && Date.now() - st < 700) {
+        lastTouchTap = Date.now();
+        tap(...toScreen(t.clientX, t.clientY));
+      }
     }, { capture: true, passive: true });
     win.addEventListener('click', (e) => {
       if (pass(e)) return;
       e.stopImmediatePropagation(); e.preventDefault();
       if (swiped) { swiped = false; return; }
-      // Punkt in der Präsentation in Bildschirmpunkte umrechnen
-      const r = clip.getBoundingClientRect();
-      tap(r.left + (e.clientX - crop.x) * k, r.top + (e.clientY - crop.y) * k);
+      if (Date.now() - lastTouchTap < 800) return; // schon beim Loslassen des Fingers erledigt
+      tap(...toScreen(e.clientX, e.clientY)); // Maus am Computer
+    }, true);
+    // Zurück-Taste auch dann, wenn der Fokus in der Präsentation liegt
+    win.addEventListener('keydown', (e) => {
+      if (!e.isTrusted || !isBackKey(e)) return;
+      e.stopImmediatePropagation(); e.preventDefault(); leave();
     }, true);
     // Links in der Präsentation verlassen den Player als Ganzes
     win.addEventListener('click', (e) => {
@@ -215,8 +236,11 @@ html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; -
   document.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); go(1); }
     else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(-1); }
-    else if (e.key === 'Escape') location.href = '/';
+    else if (isBackKey(e)) { e.preventDefault(); leave(); }
   });
+
+  // Für den TV-Modus: tv.html blättert über diese Schnittstelle (Befehle von der Handy-Fernbedienung)
+  window.PlayerAPI = { go: (dir) => { hideClose(); go(dir); }, id };
 
   // Bildschirm während des Vortrags anlassen
   let lock = null;

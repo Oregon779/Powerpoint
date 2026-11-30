@@ -11,6 +11,13 @@ Endpunkte (alle unter /api/):
   GET    /api/admin/status            Header X-Admin-Key  -> {"wartung": true/false}
   POST   /api/admin/wartung?an=1|0    Header X-Admin-Key  -> Sicherheitsmodus an/aus
 
+TV-Modus (Fernseher zeigt die Seite, Handy ist die Fernbedienung; Räume nur im Speicher):
+  POST   /api/tv/neu?code=<alt>       Fernseher meldet sich an, behält wenn möglich seinen alten Code
+  GET    /api/tv/<code>/warten?seit=N Fernseher wartet bis zu 25 s auf den nächsten Befehl (Long-Polling)
+  POST   /api/tv/<code>/status        Fernseher meldet, was gerade läuft  {"id": ..., "title": ...}
+  GET    /api/tv/<code>/status        Fernbedienung fragt nach: verbunden? was läuft?
+  POST   /api/tv/<code>/befehl        Fernbedienung schickt {"cmd": "next"|"prev"|"open"|"home", "id": ...}
+
 Konfiguration über Umgebungsvariablen:
   PRAES_DIR       Ordner mit den Präsentationen (Standard /var/www/praesentationen/p)
   PRAES_PASSWORD  optional: wenn gesetzt, verlangen Upload und Löschen dieses Passwort (Header X-Password)
@@ -22,8 +29,10 @@ import hmac
 import json
 import os
 import re
+import secrets
 import sys
 import tempfile
+import threading
 import time
 import unicodedata
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -73,6 +82,63 @@ def title_from_html(data):
     return m.group(1).decode("utf-8", "ignore").strip() if m else ""
 
 
+# ---------- TV-Modus: Räume im Speicher ----------
+CODE_RE = re.compile(r"^[0-9]{4}$")
+TV_CMDS = {"next", "prev", "open", "home"}
+
+
+class Room:
+    def __init__(self):
+        self.cond = threading.Condition()
+        self.seq = 0
+        self.last = None
+        self.state = {}
+        self.tv_seen = time.time()
+        self.used = time.time()
+
+    def push(self, cmd):
+        with self.cond:
+            self.seq += 1
+            self.last = dict(cmd, seq=self.seq)
+            self.used = time.time()
+            self.cond.notify_all()
+
+    def wait(self, since, timeout=25):
+        self.tv_seen = time.time()
+        with self.cond:
+            self.cond.wait_for(lambda: self.seq > since, timeout)
+            self.tv_seen = time.time()
+            if self.seq > since and self.last:
+                return self.last
+            return {"seq": self.seq}
+
+
+ROOMS = {}
+ROOMS_LOCK = threading.Lock()
+
+
+def room_get(code):
+    with ROOMS_LOCK:
+        return ROOMS.get(code)
+
+
+def room_new(wanted=""):
+    with ROOMS_LOCK:
+        now = time.time()
+        for c in [c for c, r in ROOMS.items() if now - max(r.used, r.tv_seen) > 12 * 3600]:
+            del ROOMS[c]
+        if CODE_RE.match(wanted):
+            ROOMS.setdefault(wanted, Room()).tv_seen = now
+            return wanted
+        if len(ROOMS) >= 500:
+            return None
+        while True:
+            c = "%04d" % secrets.randbelow(10000)
+            if c not in ROOMS:
+                ROOMS[c] = Room()
+                return c
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "praes/1"
 
@@ -102,7 +168,48 @@ class Handler(BaseHTTPRequestHandler):
         time.sleep(1)
         return False
 
+    def body_json(self, limit=4096):
+        length = min(int(self.headers.get("Content-Length") or 0), limit)
+        try:
+            return json.loads(self.rfile.read(length) or b"{}")
+        except ValueError:
+            return {}
+
+    def tv(self, method, url):
+        parts = url.path.split("/")  # ["", "api", "tv", code, action]
+        if len(parts) == 4 and parts[3] == "neu" and method == "POST":
+            code = room_new(parse_qs(url.query).get("code", [""])[0])
+            return self.reply(200, {"code": code}) if code else self.reply(503, {"error": "Zu viele Fernseher"})
+        if len(parts) != 5 or not CODE_RE.match(parts[3]):
+            return self.reply(404, {"error": "Nicht gefunden"})
+        room, action = room_get(parts[3]), parts[4]
+        if not room:
+            return self.reply(404, {"error": "Kein Fernseher mit diesem Code"})
+        if action == "warten" and method == "GET":
+            try:
+                since = int(parse_qs(url.query).get("seit", ["0"])[0])
+            except ValueError:
+                since = 0
+            return self.reply(200, room.wait(since))
+        if action == "status" and method == "GET":
+            return self.reply(200, dict(room.state, online=time.time() - room.tv_seen < 40, seq=room.seq))
+        if action == "status" and method == "POST":
+            d = self.body_json()
+            room.state = {"id": str(d.get("id") or "")[:80], "title": str(d.get("title") or "")[:120]}
+            room.tv_seen = time.time()
+            return self.reply(200, {"ok": True})
+        if action == "befehl" and method == "POST":
+            d = self.body_json()
+            cmd = d.get("cmd")
+            if cmd not in TV_CMDS or (cmd == "open" and not ID_RE.match(str(d.get("id") or ""))):
+                return self.reply(400, {"error": "Unbekannter Befehl"})
+            room.push({"cmd": cmd, "id": d.get("id") if cmd == "open" else None})
+            return self.reply(200, {"ok": True, "online": time.time() - room.tv_seen < 40})
+        return self.reply(404, {"error": "Nicht gefunden"})
+
     def do_GET(self):
+        if self.url().path.startswith("/api/tv/"):
+            return self.tv("GET", self.url())
         if self.url().path != "/api/admin/status":
             return self.reply(404, {"error": "Nicht gefunden"})
         if not self.admin_ok():
@@ -125,6 +232,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         url = self.url()
+        if url.path.startswith("/api/tv/"):
+            return self.tv("POST", url)
         if url.path == "/api/admin/wartung":
             return self.admin_toggle(url)
         if url.path != "/api/upload":
@@ -184,7 +293,9 @@ def main():
     os.makedirs(DIR, exist_ok=True)
     if not os.path.exists(LIST):
         write_list([])
-    ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
+    server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+    server.daemon_threads = True  # wartende Fernseher blockieren das Beenden nicht
+    server.serve_forever()
 
 
 if __name__ == "__main__":

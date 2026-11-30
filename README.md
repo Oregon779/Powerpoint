@@ -9,6 +9,9 @@ web/index.html               Startseite: Liste, Upload, Löschen, AirPlay-Anleit
 web/play.html                Player: zeigt jede hochgeladene Präsentation als 16:9-Bühne, exakt mittig;
                              übernimmt Tippen/Wischen selbst (ein Tipp = eine Folie), keine Leiste;
                              2× Ecke oben links = Schließen
+web/tv.html                  TV-Modus: läuft im Browser des Fernsehers (/tv), Steuerung per TV-Fernbedienung oder Handy
+web/fernbedienung.html       Handy als Fernbedienung für den TV-Modus (/fernbedienung, Verbindung per QR-Code)
+web/qrcode.js                QR-Code-Erzeugung (qrcode-generator 1.4.4, MIT, Kazuhiko Arase)
 web/wartung.html             Hinweisseite im Sicherheitsmodus
 web/admin.html               geheime Admin-Seite mit An/Aus-Schalter für den Sicherheitsmodus
 deploy/praes-wartung         Befehl zum Schalten des Sicherheitsmodus (landet in /usr/local/bin)
@@ -43,6 +46,14 @@ ein Zertifikat abläuft (certbot erneuert es aber ohnehin automatisch). Das Skri
 Es gibt kein Passwort: Jeder mit dem Link kann ansehen, hochladen und löschen.
 Passwort wieder einschalten: in `/etc/praesentationen.env` die Zeile `PRAES_PASSWORD=...` eintragen,
 dann `sudo systemctl restart praesentationen` (die Startseite fragt dann aber noch nicht danach).
+
+## TV-Modus
+
+Auf dem Fernseher (TV-Browser oder Laptop per HDMI) `https://<domain>/tv` öffnen. Dort stehen alle
+Präsentationen, ein QR-Code und ein 4-stelliger Code. Den QR-Code mit dem Handy scannen: das Handy wird
+zur Fernbedienung (Präsentation wählen, Weiter/Zurück, Übersicht). Alternativ mit den Pfeiltasten und OK
+der TV-Fernbedienung bedienen, die Zurück-Taste führt zur Übersicht. Die Befehle laufen über den
+Upload-Dienst (Long-Polling, nur im Speicher, ohne Datenbank).
 
 ## Sicherheitsmodus
 

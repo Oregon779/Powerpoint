@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#04060C">
+<meta name="robots" content="noindex">
+<title>Präsentationen · TV</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<style>
+/* TV-Modus: diese Seite läuft im Browser des Fernsehers (oder auf einem Laptop am Fernseher).
+   Bedienung mit den Pfeiltasten der TV-Fernbedienung oder mit dem Handy als Fernbedienung (QR-Code).
+   Alles ist in vw/vh gesetzt, damit es auf jedem Fernseher gleich groß wirkt. Wenig Effekte, TV-Browser sind schwach. */
+:root { --bg: #04060C; --panel: rgba(18,26,44,.72); --line: rgba(220,228,240,.12); --line-2: rgba(220,228,240,.24);
+  --ink: #F6F8FC; --muted: #98A5BA; --gold: #C8955A; --gold-hi: #F3C78C; --ok: #6EE7A8;
+  --f: "Plus Jakarta Sans", -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; color-scheme: dark; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink); font-family: var(--f); -webkit-font-smoothing: antialiased; cursor: default; }
+body { background: radial-gradient(60vw 50vh at 85% -10%, rgba(200,149,90,.22), transparent 60%), radial-gradient(50vw 50vh at -10% 110%, rgba(124,108,255,.16), transparent 60%), var(--bg); }
+
+#home { position: fixed; inset: 0; display: grid; grid-template-columns: 1fr 30vw; gap: 3vw; padding: 4.5vh 4vw 3vh; }
+.brand { display: flex; align-items: center; gap: 1vw; font-size: 1.5vw; font-weight: 800; }
+.logo { width: 3vw; height: 3vw; border-radius: .9vw; display: grid; place-items: center; background: linear-gradient(140deg, var(--gold-hi), var(--gold) 50%, #8A5A2B); box-shadow: 0 .6vw 2vw rgba(200,149,90,.5); }
+.logo svg { width: 1.2vw; height: 1.2vw; fill: #fff; margin-left: .15vw; }
+h1 { margin: 4vh 0 0; font-size: 4.6vw; font-weight: 800; letter-spacing: -.04em; line-height: 1; }
+h1 span { background: linear-gradient(100deg, var(--gold-hi), #fff 40%, var(--gold-hi)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.sub { margin: 1.4vh 0 0; color: var(--muted); font-size: 1.3vw; }
+
+/* Innenabstand, damit die vergrößerte, ausgewählte Kachel nicht abgeschnitten wird */
+.grid { margin: 3vh -1.2vw 0; padding: 1.2vw; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.6vw; align-content: start; overflow: hidden; max-height: 64vh; }
+.tile { all: unset; position: relative; display: flex; flex-direction: column; justify-content: flex-end; aspect-ratio: 16 / 9; padding: 1.4vw; border-radius: 1.4vw; overflow: hidden;
+  background: linear-gradient(150deg, rgba(42,56,86,.9), rgba(14,20,36,.95)); border: .15vw solid var(--line); cursor: pointer;
+  transition: transform .25s cubic-bezier(.2,.75,.2,1), border-color .25s, box-shadow .25s; }
+.tile::before { content: ""; position: absolute; inset: 0; background: radial-gradient(80% 90% at 100% 0%, rgba(200,149,90,.35), transparent 60%); opacity: .6; transition: opacity .25s; }
+.tile .n { position: absolute; right: 1.2vw; top: .6vw; font-size: 3.6vw; font-weight: 800; letter-spacing: -.1vw; color: rgba(255,255,255,.12); }
+.tile b { position: relative; font-size: 1.6vw; font-weight: 800; line-height: 1.15; }
+.tile small { position: relative; margin-top: .5vh; color: var(--muted); font-size: 1vw; }
+.tile.focus { transform: scale(1.06); border-color: var(--gold-hi); box-shadow: 0 0 0 .3vw rgba(243,199,140,.35), 0 2vw 5vw rgba(0,0,0,.6), 0 0 4vw rgba(200,149,90,.45); z-index: 1; }
+.tile.focus::before { opacity: 1; }
+.tile.focus .n { color: rgba(243,199,140,.5); }
+.empty { color: var(--muted); font-size: 1.5vw; grid-column: 1 / -1; padding: 6vh 0; }
+
+.pair { align-self: center; padding: 3vw 2.4vw; border-radius: 2vw; background: var(--panel); border: .12vw solid var(--line); text-align: center; box-shadow: 0 3vw 8vw -3vw rgba(0,0,0,.8); }
+.pair .kick { font-size: .9vw; font-weight: 800; letter-spacing: .3em; text-transform: uppercase; color: var(--gold-hi); }
+.pair h2 { margin: 1vh 0 0; font-size: 1.9vw; font-weight: 800; letter-spacing: -.02em; }
+.qr { width: 15vw; height: 15vw; margin: 2.6vh auto 0; padding: 1vw; border-radius: 1.2vw; background: #fff; box-shadow: 0 0 0 .4vw rgba(243,199,140,.25), 0 0 4vw rgba(200,149,90,.35); }
+.qr img, .qr svg { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+.code { margin-top: 2.6vh; font-size: 4.2vw; font-weight: 800; letter-spacing: .3em; padding-left: .3em; color: var(--gold-hi); font-variant-numeric: tabular-nums; }
+.url { margin-top: .8vh; color: var(--muted); font-size: 1vw; }
+.url b { color: var(--ink); }
+.conn { margin-top: 2vh; display: inline-flex; align-items: center; gap: .6vw; font-size: 1vw; font-weight: 700; color: var(--muted); padding: .6vw 1.2vw; border-radius: 99vw; border: .1vw solid var(--line); }
+.conn::before { content: ""; width: .7vw; height: .7vw; border-radius: 50%; background: #FFB547; box-shadow: 0 0 .8vw #FFB547; }
+.conn.ok { color: #BDF5D6; border-color: rgba(110,231,168,.35); }
+.conn.ok::before { background: var(--ok); box-shadow: 0 0 .8vw var(--ok); }
+
+.hint { position: fixed; left: 4vw; right: 4vw; bottom: 3vh; display: flex; gap: 2.4vw; color: var(--muted); font-size: 1.05vw; font-weight: 600; }
+.hint kbd { display: inline-grid; place-items: center; min-width: 2vw; height: 2vw; padding: 0 .5vw; margin-right: .5vw; border-radius: .5vw; font: 800 .95vw var(--f); color: var(--ink); background: rgba(255,255,255,.08); border: .1vw solid var(--line-2); }
+.hint .pw { margin-left: auto; }
+.hint .pw b { color: var(--gold-hi); }
+
+/* Präsentation läuft: Player füllt den ganzen Fernseher */
+#stage { position: fixed; inset: 0; background: #000; }
+#stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.toast { position: fixed; z-index: 10; left: 50%; top: 4vh; transform: translate(-50%, -2vh); opacity: 0; padding: 1vw 1.8vw; border-radius: 1vw; font-size: 1.2vw; font-weight: 700;
+  background: rgba(10,15,26,.9); border: .1vw solid var(--line-2); transition: opacity .3s, transform .3s; pointer-events: none; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+</style>
+</head>
+<body>
+<div id="home">
+  <div>
+    <div class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3 1.5v13l11-6.5z"/></svg></span>Präsentationen · TV</div>
+    <h1>Bühne <span>frei.</span></h1>
+    <p class="sub">Präsentation mit der Fernbedienung auswählen und mit OK starten.</p>
+    <div class="grid" id="grid"><div class="empty">Wird geladen …</div></div>
+  </div>
+  <aside class="pair">
+    <div class="kick">Fernbedienung</div>
+    <h2>Mit dem Handy steuern</h2>
+    <div class="qr" id="qr"></div>
+    <div class="code" id="code">····</div>
+    <div class="url">oder <b id="host">powerpoint.stoneuniverse.de</b><b>/fernbedienung</b> öffnen</div>
+    <div class="conn" id="conn">Warte auf Handy …</div>
+  </aside>
+  <div class="hint">
+    <span><kbd>◀</kbd><kbd>▶</kbd>auswählen</span><span><kbd>OK</kbd>starten</span><span><kbd>↩</kbd>zurück zur Übersicht</span>
+    <span class="pw">Powered by <b>Stone Plugins</b></span>
+  </div>
+</div>
+<div id="stage" hidden><iframe id="player" title="Präsentation" allow="fullscreen; screen-wake-lock"></iframe></div>
+<div class="toast" id="toast"></div>
+
+<script src="/qrcode.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var items = [], focus = 0, playing = null, code = null, seq = 0, remoteSeen = false;
+
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function fmtDate(d) { var m = /^(\d{4})-(\d\d)-(\d\d)/.exec(d || ""); return m ? m[3] + "." + m[2] + "." + m[1] : ""; }
+  var toastT;
+  function toast(t) { var el = $("toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove("show"); }, 2200); }
+
+  // ---------- Liste ----------
+  function render() {
+    if (!items.length) { $("grid").innerHTML = '<div class="empty">Noch keine Präsentation hochgeladen.</div>'; return; }
+    focus = Math.min(focus, items.length - 1);
+    $("grid").innerHTML = items.map(function (it, i) {
+      return '<button class="tile' + (i === focus ? ' focus' : '') + '" data-i="' + i + '"><span class="n">' + String(i + 1).padStart(2, "0") + '</span><b>' + esc(it.title) + '</b><small>' + fmtDate(it.date) + '</small></button>';
+    }).join("");
+  }
+  function load() {
+    return fetch("/p/list.json", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return items; })
+      .then(function (list) { if (JSON.stringify(list) !== JSON.stringify(items)) { items = list; render(); } });
+  }
+  setInterval(function () { if (!playing) load(); }, 30000);
+  $("grid").addEventListener("click", function (e) { var t = e.target.closest(".tile"); if (t) { full(); open(items[+t.dataset.i].id); } });
+
+  // ---------- Präsentation zeigen / schließen ----------
+  function open(id) {
+    var it = items.filter(function (x) { return x.id === id; })[0];
+    playing = id;
+    $("player").src = "/play.html?id=" + encodeURIComponent(id);
+    $("home").hidden = true; $("stage").hidden = false;
+    $("player").focus();
+    report(it ? it.title : "");
+  }
+  function close() {
+    if (!playing) return;
+    playing = null; $("player").src = "about:blank";
+    $("stage").hidden = true; $("home").hidden = false;
+    report(""); load();
+  }
+  function report(title) {
+    if (!code) return;
+    fetch("/api/tv/" + code + "/status", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: playing || "", title: title }) }).catch(function () {});
+  }
+  addEventListener("message", function (e) { if (e.origin === location.origin && e.data && e.data.type === "player-home") close(); });
+
+  // Vollbild braucht eine Nutzeraktion: beim ersten Tastendruck bzw. Klick
+  function full() {
+    var d = document.documentElement, fn = d.requestFullscreen || d.webkitRequestFullscreen;
+    if (fn && !(document.fullscreenElement || document.webkitFullscreenElement)) { try { var p = fn.call(d); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
+  }
+
+  // ---------- TV-Fernbedienung (Pfeiltasten) ----------
+  function isBack(e) { return e.key === "Escape" || e.key === "Backspace" || e.key === "GoBack" || e.key === "BrowserBack" || e.keyCode === 461 || e.keyCode === 10009; }
+  document.addEventListener("keydown", function (e) {
+    full();
+    if (playing) {
+      // Fokus liegt normalerweise in der Präsentation; falls nicht, hier weiterreichen
+      var api = $("player").contentWindow && $("player").contentWindow.PlayerAPI;
+      if (e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === "Enter" || e.key === " ") { e.preventDefault(); if (api) api.go(1); }
+      else if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); if (api) api.go(-1); }
+      else if (isBack(e)) { e.preventDefault(); close(); }
+      return;
+    }
+    if (!items.length) return;
+    var cols = 3, n = items.length;
+    if (e.key === "ArrowRight") focus = Math.min(n - 1, focus + 1);
+    else if (e.key === "ArrowLeft") focus = Math.max(0, focus - 1);
+    else if (e.key === "ArrowDown") focus = Math.min(n - 1, focus + cols);
+    else if (e.key === "ArrowUp") focus = Math.max(0, focus - cols);
+    else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(items[focus].id); return; }
+    else return;
+    e.preventDefault(); render();
+  });
+
+  // ---------- Handy-Fernbedienung: Befehle per Long-Polling ----------
+  function showCode() {
+    $("code").textContent = code;
+    var url = location.origin + "/fernbedienung?code=" + code;
+    $("host").textContent = location.host;
+    try { var q = qrcode(0, "M"); q.addData(url); q.make(); $("qr").innerHTML = q.createSvgTag({ cellSize: 8, margin: 0, scalable: true }); } catch (e) { $("qr").hidden = true; }
+  }
+  function register() {
+    var old = ""; try { old = localStorage.getItem("tvCode") || ""; } catch (e) {}
+    return fetch("/api/tv/neu?code=" + encodeURIComponent(old), { method: "POST" }).then(function (r) { return r.json(); }).then(function (j) {
+      code = j.code; try { localStorage.setItem("tvCode", code); } catch (e) {}
+      showCode(); report("");
+    });
+  }
+  function handle(c) {
+    if (!remoteSeen) { remoteSeen = true; $("conn").textContent = "Handy verbunden"; $("conn").classList.add("ok"); toast("Handy-Fernbedienung verbunden"); }
+    var api = playing && $("player").contentWindow && $("player").contentWindow.PlayerAPI;
+    if (c.cmd === "open" && c.id) { load().then(function () { open(c.id); }); }
+    else if (c.cmd === "home") close();
+    else if (c.cmd === "next") { if (api) api.go(1); else if (items.length) { focus = Math.min(items.length - 1, focus + 1); render(); } }
+    else if (c.cmd === "prev") { if (api) api.go(-1); else if (items.length) { focus = Math.max(0, focus - 1); render(); } }
+  }
+  function poll() {
+    fetch("/api/tv/" + code + "/warten?seit=" + seq, { cache: "no-store" }).then(function (r) {
+      if (r.status === 404) return register().then(function () { seq = 0; });
+      if (r.status === 503) { location.reload(); return; }
+      return r.json().then(function (j) { if (j.seq > seq) { seq = j.seq; if (j.cmd) handle(j); } });
+    }).catch(function () { return new Promise(function (r) { setTimeout(r, 2000); }); })
+      .then(function () { setTimeout(poll, 50); });
+  }
+
+  // Sicherheitsmodus live: wird er eingeschaltet, ganze Seite neu laden (zeigt die Hinweisseite)
+  setInterval(function () {
+    fetch("/wartung-status", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) { if (j.wartung) location.reload(); }).catch(function () {});
+  }, 3000);
+
+  load();
+  register().then(function () {
+    // Befehle, die vor dem Start schon da waren (z. B. vor einem Neuladen), nicht nachholen
+    return fetch("/api/tv/" + code + "/status", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) { seq = j.seq || 0; });
+  }).catch(function () {}).then(poll);
+})();
+</script>
+</body>
+</html>

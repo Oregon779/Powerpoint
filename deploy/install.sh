@@ -45,12 +45,8 @@ fi
 
 # 3. Dateien
 install -d -o www-data -g www-data "$WEB/p"
-install -m 644 "$REPO/web/index.html" "$WEB/index.html"
-install -m 644 "$REPO/web/manifest.webmanifest" "$WEB/manifest.webmanifest"
-install -m 644 "$REPO/web/play.html" "$WEB/play.html"
-install -m 644 "$REPO/web/deck-tools.js" "$WEB/deck-tools.js"
-install -m 644 "$REPO/web/wartung.html" "$WEB/wartung.html"
-install -m 644 "$REPO/web/admin.html" "$WEB/admin.html"
+# alle Seiten der Website (Startseite, Player, TV-Modus, Fernbedienung, Admin, Hinweisseite, Skripte)
+install -m 644 "$REPO"/web/* "$WEB"/
 install -m 755 "$REPO/deploy/praes-wartung" /usr/local/bin/praes-wartung
 install -d /opt/praesentationen
 install -m 755 "$REPO/server/upload_server.py" /opt/praesentationen/upload_server.py

@@ -13,7 +13,8 @@ web/tv.html                  TV-Modus: läuft im Browser des Fernsehers (/tv), S
 web/fernbedienung.html       Handy als Fernbedienung für den TV-Modus (/fernbedienung, Verbindung per QR-Code)
 web/qrcode.js                QR-Code-Erzeugung (qrcode-generator 1.4.4, MIT, Kazuhiko Arase)
 web/wartung.html             Hinweisseite im Sicherheitsmodus
-web/admin.html               geheime Admin-Seite mit An/Aus-Schalter für den Sicherheitsmodus
+web/admin.html               geheime Admin-Zentrale: Sicherheitsmodus, Live-Besucher, Sperren, Präsentationen, Protokoll
+web/live.js                  Lebenszeichen jeder Seite (alle 10 s): Besucherliste, Sperrseite, Admin-Nachrichten, Neuladen
 deploy/praes-wartung         Befehl zum Schalten des Sicherheitsmodus (landet in /usr/local/bin)
 web/deck-tools.js            blendet eingebaute Bedienleisten hochgeladener Dateien aus, findet die Folie
 server/upload_server.py      Upload-Dienst (nur Python-Standardbibliothek), läuft hinter nginx
@@ -46,6 +47,22 @@ ein Zertifikat abläuft (certbot erneuert es aber ohnehin automatisch). Das Skri
 Es gibt kein Passwort: Jeder mit dem Link kann ansehen, hochladen und löschen.
 Passwort wieder einschalten: in `/etc/praesentationen.env` die Zeile `PRAES_PASSWORD=...` eintragen,
 dann `sudo systemctl restart praesentationen` (die Startseite fragt dann aber noch nicht danach).
+
+## Admin-Zentrale
+
+Über den geheimen Admin-Link (`sudo praes-wartung link`):
+
+- **Sicherheitsmodus** an/aus (wie bisher, wirkt live).
+- **Besucher:** wer gerade welche Seite offen hat (Gerät, Browser, IP, Seite, seit wann). Geräte lassen sich
+  benennen, einzeln anschreiben, neu laden oder **sperren** (per Gerät oder per IP; eine IP-Sperre trifft das
+  ganze WLAN). Gesperrte sehen sofort eine Sperrseite und können nichts hochladen oder löschen.
+- **Präsentationen:** umbenennen, löschen, Aufrufzahlen.
+- **Rechte:** Schalter, ob Besucher hochladen bzw. löschen dürfen.
+- **Nachricht an alle** als Banner, **alle Seiten neu laden**, **Protokoll** aller Änderungen.
+
+Geräte werden über eine zufällige Kennung im Browser erkannt (keine Konten). Wer seine Browserdaten löscht,
+erscheint als neues Gerät; gegen technisch Versierte hilft eher die IP-Sperre. Der Zustand (Sperren,
+Gerätenamen, Protokoll) liegt in `/var/lib/praesentationen/admin.json`, die Besucherliste nur im Speicher.
 
 ## TV-Modus
 

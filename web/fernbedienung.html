@@ -107,6 +107,7 @@ main { max-width: 560px; margin: 0 auto; min-height: 100vh; min-height: 100dvh; 
     <div class="foot">Verbunden mit Fernseher <b id="codeLabel"></b> · <a href="#" id="change">anderer Fernseher</a></div>
   </section>
 </main>
+<script src="/live.js"></script>
 <script>
 (function () {
   const $ = (id) => document.getElementById(id);
@@ -164,6 +165,7 @@ main { max-width: 560px; margin: 0 auto; min-height: 100vh; min-height: 100dvh; 
     history.replaceState(null, "", "/fernbedienung?code=" + c);
     $("connect").hidden = true; $("remote").hidden = false; $("codeLabel").textContent = c;
     loadList(); status(); wake();
+    if (window.Live) Live.set({ page: "remote", title: "Fernseher " + c });
     return true;
   }
 

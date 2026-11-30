@@ -51,6 +51,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; -
 <div id="err" hidden><div>Präsentation nicht gefunden.<br><br><a href="/">Zur Übersicht</a></div></div>
 
 <script src="/deck-tools.js"></script>
+<script src="/live.js"></script>
 <script>
 // Sicherheitsmodus live: alle 2 Sekunden nachfragen; wird er eingeschaltet, sofort neu laden (zeigt dann die Hinweisseite)
 (function () {
@@ -214,6 +215,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; -
     if (!doc || !doc.body || /404|Not Found/i.test(doc.title)) { $('err').hidden = false; $('loading').hidden = true; return; }
     hook(frame.contentWindow);
     document.title = doc.title || 'Präsentation';
+    if (window.Live) Live.set({ page: 'play', id, title: document.title });
     // Datei mit fester, breiterer Bühne (z. B. 2560 px) ohne eigene Skalierung: Bühne vergrößern
     const sw = Math.max(doc.documentElement.scrollWidth, doc.body.scrollWidth);
     if (sw > W + 4) { W = sw; H = Math.round(sw * 9 / 16); crop = { x: 0, y: 0, w: W, h: H }; fit(); }

@@ -94,6 +94,7 @@ h1 span { background: linear-gradient(100deg, var(--gold-hi), #fff 40%, var(--go
 <div class="toast" id="toast"></div>
 
 <script src="/qrcode.js"></script>
+<script src="/live.js"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
@@ -127,12 +128,14 @@ h1 span { background: linear-gradient(100deg, var(--gold-hi), #fff 40%, var(--go
     $("home").hidden = true; $("stage").hidden = false;
     $("player").focus();
     report(it ? it.title : "");
+    if (window.Live) Live.set({ page: "tv", id: id, title: it ? it.title : "" });
   }
   function close() {
     if (!playing) return;
     playing = null; $("player").src = "about:blank";
     $("stage").hidden = true; $("home").hidden = false;
     report(""); load();
+    if (window.Live) Live.set({ page: "tv" });
   }
   function report(title) {
     if (!code) return;

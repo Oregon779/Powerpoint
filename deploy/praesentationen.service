@@ -12,6 +12,8 @@ Restart=on-failure
 NoNewPrivileges=true
 ProtectSystem=strict
 ReadWritePaths=/var/www/praesentationen/p
+# Zustand der Admin-Zentrale (Sperren, Gerätenamen, Protokoll) in /var/lib/praesentationen
+StateDirectory=praesentationen
 PrivateTmp=true
 
 [Install]

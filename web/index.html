@@ -413,6 +413,7 @@ footer { margin-top: 90px; padding: 34px 20px calc(34px + env(safe-area-inset-bo
 </footer>
 
 <script src="/deck-tools.js"></script>
+<script src="/live.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const PLAY = '<svg viewBox="0 0 16 16"><path d="M3 1.5v13l11-6.5z"/></svg>';
@@ -515,7 +516,7 @@ async function load() {
     const r = await fetch("/p/list.json", { cache: "no-store" });
     if (r.ok) items = await r.json();
   } catch (e) {}
-  $("manage").hidden = !items.length;
+  $("manage").hidden = !items.length || $("manage").dataset.off === "1";
   $("count").hidden = !items.length;
   $("count").textContent = items.length;
   countUp($("statN"), items.length);
@@ -624,7 +625,7 @@ $("list").addEventListener("click", async (e) => {
   if (!b) return;
   e.preventDefault();
   if (!confirm(`„${b.dataset.title}“ wirklich löschen?`)) return;
-  const r = await fetch("/api/delete?id=" + encodeURIComponent(b.dataset.id), { method: "DELETE" });
+  const r = await fetch("/api/delete?id=" + encodeURIComponent(b.dataset.id), { method: "DELETE", headers: { "X-Device": (window.Live && Live.device) || "" } });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { toast(j.error || "Löschen fehlgeschlagen", true); return; }
   toast(`„${b.dataset.title}“ gelöscht`);
@@ -659,6 +660,7 @@ $("up").addEventListener("submit", async (e) => {
       const x = new XMLHttpRequest();
       x.open("POST", "/api/upload?title=" + encodeURIComponent($("title").value.trim()));
       x.setRequestHeader("Content-Type", "text/html");
+      if (window.Live) x.setRequestHeader("X-Device", Live.device);
       x.upload.onprogress = (ev) => {
         if (!ev.lengthComputable) { $("bar").classList.add("busy"); return; }
         const pct = Math.round(ev.loaded / ev.total * 100);
@@ -682,6 +684,16 @@ $("up").addEventListener("submit", async (e) => {
 });
 
 load();
+
+// Admin-Einstellungen: Hochladen bzw. Löschen ausblenden, wenn der Admin es für Besucher gesperrt hat
+addEventListener("live", (e) => {
+  const st = (e.detail && e.detail.settings) || {};
+  $("hochladen").hidden = st.upload === false;
+  document.querySelectorAll('.navlinks a[href="#hochladen"], .cta a[href="#hochladen"]').forEach((a) => { a.hidden = st.upload === false; });
+  if (st.delete === false && managing) { managing = false; $("manage").textContent = "Bearbeiten"; load(); }
+  $("manage").dataset.off = st.delete === false ? "1" : "";
+  $("manage").hidden = st.delete === false || !$("list").querySelector(".tile");
+});
 
 // Sicherheitsmodus live: alle 2 Sekunden nachfragen; wird er eingeschaltet, sofort neu laden (zeigt dann die Hinweisseite)
 (function () {

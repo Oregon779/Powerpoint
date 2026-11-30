@@ -10,13 +10,14 @@
 <title>Sicherheitsmodus</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap">
 <style>
 /* Wird von nginx bei aktivem Sicherheitsmodus für jede Adresse ausgeliefert (HTTP 503).
-   Muss eigenständig sein: kein Bild und kein fremdes Skript (nur /live.js, das nginx immer ausliefert). */
+   Muss eigenständig sein: kein Bild und kein fremdes Skript (nur /live.js, das nginx immer ausliefert).
+   Alle Werte im Diagnose-Fenster sind echt (gemessen bzw. aus dem Browser), nichts ist ausgedacht. */
 :root {
-  --bg: #070409; --ink: #FBF6F5; --muted: #B8A9AD; --line: rgba(255,225,225,.10); --line-2: rgba(255,225,225,.2);
-  --red: #FF4155; --rose: #FF8A96; --blush: #FFD3D8; --gold: #C8955A; --gold-hi: #F3C78C;
+  --bg: #070409; --ink: #FBF6F5; --muted: #B8A9AD; --dim: #7E6E73; --line: rgba(255,225,225,.10); --line-2: rgba(255,225,225,.2);
+  --red: #FF4155; --rose: #FF8A96; --blush: #FFD3D8; --gold: #C8955A; --gold-hi: #F3C78C; --ok: #6EE7A8; --cyan: #7FE3F0;
   --f: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
   --ease: cubic-bezier(.2,.75,.2,1);
@@ -28,34 +29,52 @@ body { margin: 0; min-height: 100vh; min-height: 100dvh; color: var(--ink); font
   display: grid; grid-template-rows: auto 1fr auto; grid-template-columns: minmax(0, 1fr); overflow-x: hidden; }
 
 /* ---------- Atmosphäre ---------- */
-.sky { position: fixed; inset: 0; z-index: -3; pointer-events: none; overflow: hidden; }
+.sky { position: fixed; inset: 0; z-index: -4; pointer-events: none; overflow: hidden; }
 .sky i { position: absolute; border-radius: 50%; filter: blur(110px); }
-.sky i:nth-child(1) { width: 70vmax; height: 70vmax; left: 50%; top: 42%; translate: -50% -50%; background: radial-gradient(closest-side, rgba(255,65,85,.32), transparent); animation: breathe 9s ease-in-out infinite; }
-.sky i:nth-child(2) { width: 50vmax; height: 50vmax; left: -15vmax; bottom: -25vmax; background: rgba(200,149,90,.18); animation: drift 26s ease-in-out infinite alternate; }
-.sky i:nth-child(3) { width: 45vmax; height: 45vmax; right: -15vmax; top: -20vmax; background: rgba(124,40,255,.14); animation: drift 30s ease-in-out infinite alternate-reverse; }
+.sky i:nth-child(1) { width: 70vmax; height: 70vmax; left: 32%; top: 45%; translate: -50% -50%; background: radial-gradient(closest-side, rgba(255,65,85,.3), transparent); animation: breathe 9s ease-in-out infinite; }
+.sky i:nth-child(2) { width: 50vmax; height: 50vmax; right: -15vmax; bottom: -25vmax; background: rgba(200,149,90,.14); animation: drift 26s ease-in-out infinite alternate; }
+.sky i:nth-child(3) { width: 45vmax; height: 45vmax; right: -10vmax; top: -22vmax; background: rgba(124,40,255,.13); animation: drift 30s ease-in-out infinite alternate-reverse; }
 @keyframes breathe { 50% { transform: scale(1.12); opacity: .75; } }
-@keyframes drift { to { transform: translate(8vmax, -6vmax); } }
+@keyframes drift { to { transform: translate(-8vmax, -6vmax); } }
+/* Platinen-Raster */
+.grid { position: fixed; inset: 0; z-index: -3; pointer-events: none;
+  background-image: linear-gradient(rgba(255,138,150,.06) 1px, transparent 1px), linear-gradient(90deg, rgba(255,138,150,.06) 1px, transparent 1px),
+                    linear-gradient(rgba(255,138,150,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,138,150,.035) 1px, transparent 1px);
+  background-size: 96px 96px, 96px 96px, 24px 24px, 24px 24px;
+  mask-image: radial-gradient(ellipse at 40% 45%, #000 20%, transparent 75%); -webkit-mask-image: radial-gradient(ellipse at 40% 45%, #000 20%, transparent 75%); }
 #embers { position: fixed; inset: 0; z-index: -2; pointer-events: none; }
-.vignette { position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, transparent 40%, rgba(0,0,0,.65) 100%); }
+.scan { position: fixed; left: 0; right: 0; top: -15%; height: 15%; z-index: -1; pointer-events: none; background: linear-gradient(180deg, transparent, rgba(255,65,85,.06) 70%, rgba(255,138,150,.16) 98%, transparent); animation: scan 7s linear infinite; }
+@keyframes scan { to { transform: translateY(800%); } }
+.vignette { position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(ellipse at 45% 45%, transparent 40%, rgba(0,0,0,.65) 100%); }
+.lines { position: fixed; inset: 0; z-index: 29; pointer-events: none; opacity: .06; background: repeating-linear-gradient(0deg, #000 0 1px, transparent 1px 3px); }
 .grain { position: fixed; inset: -50%; z-index: 30; pointer-events: none; opacity: .05;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
 
 /* ---------- Statusleiste oben ---------- */
 .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: calc(16px + env(safe-area-inset-top, 0px)) clamp(16px, 4vw, 40px) 0; animation: fade 1s var(--ease) both; }
+.top .r { display: flex; gap: 8px; }
 .pill { display: inline-flex; align-items: center; gap: 10px; padding: 9px 16px; border-radius: 999px; font: 700 12px var(--mono); letter-spacing: .2em; text-transform: uppercase;
-  background: rgba(20,8,12,.55); border: 1px solid var(--line-2); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+  background: rgba(20,8,12,.55); border: 1px solid var(--line-2); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); white-space: nowrap; }
 .pill.alert { color: var(--rose); border-color: rgba(255,65,85,.4); }
 .pill.alert::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 0 rgba(255,65,85,.7); animation: ping 1.8s infinite; }
 @keyframes ping { 70% { box-shadow: 0 0 0 10px rgba(255,65,85,0); } 100% { box-shadow: 0 0 0 0 rgba(255,65,85,0); } }
+.pill.code { color: var(--gold-hi); letter-spacing: .12em; }
 .pill.clock { color: var(--ink); letter-spacing: .08em; font-size: 14px; font-variant-numeric: tabular-nums; }
-@media (max-width: 480px) { .pill { font-size: 10px; padding: 8px 12px; letter-spacing: .14em; } .pill.clock { font-size: 12px; } }
+@media (max-width: 560px) { .pill { font-size: 10px; padding: 8px 12px; letter-spacing: .14em; } .pill.clock { font-size: 12px; } .pill.code { display: none; } }
 
-/* ---------- Mitte ---------- */
-main { display: grid; place-items: center; padding: clamp(10px, 3vh, 36px) 16px; }
-.wrap { width: 100%; max-width: 760px; text-align: center; container-type: inline-size; }
+/* ---------- Mitte: links Emblem + Text, rechts Diagnose ---------- */
+main { display: grid; place-items: center; padding: clamp(10px, 3vh, 36px) clamp(16px, 4vw, 40px); }
+.wrap { width: 100%; max-width: 1160px; display: grid; grid-template-columns: 1.05fr .95fr; gap: clamp(28px, 4vw, 64px); align-items: center; }
+@media (max-width: 960px) { .wrap { grid-template-columns: 1fr; max-width: 640px; text-align: center; } }
+.left { container-type: inline-size; min-width: 0; }
 
-/* Tresor-Emblem: SVG-Ringe mit Skalen, die sich gegenläufig drehen */
-.vault { position: relative; width: clamp(140px, 24vh, 240px); aspect-ratio: 1; margin: 0 auto; animation: pop 1.2s var(--ease) both; }
+/* Tresor-Emblem mit HUD-Ecken */
+.vault { position: relative; width: clamp(130px, 22vh, 210px); aspect-ratio: 1; animation: pop 1.2s var(--ease) both; }
+@media (max-width: 960px) { .vault { margin: 0 auto; } }
+.vault::before, .vault::after { content: ""; position: absolute; inset: -14px; pointer-events: none;
+  background: linear-gradient(var(--rose), var(--rose)) 0 0 / 16px 2px no-repeat, linear-gradient(var(--rose), var(--rose)) 0 0 / 2px 16px no-repeat,
+              linear-gradient(var(--rose), var(--rose)) 100% 100% / 16px 2px no-repeat, linear-gradient(var(--rose), var(--rose)) 100% 100% / 2px 16px no-repeat; opacity: .7; }
+.vault::after { transform: rotate(90deg); }
 @keyframes pop { from { opacity: 0; transform: scale(.7) rotate(-20deg); } }
 .vault svg.rings { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .spin { transform-origin: 100px 100px; animation: spin linear infinite; }
@@ -69,107 +88,127 @@ main { display: grid; place-items: center; padding: clamp(10px, 3vh, 36px) 16px;
 .shackle { transform-box: fill-box; transform-origin: 50% 100%; animation: tug 5s ease-in-out infinite 2s; }
 @keyframes tug { 0%, 88%, 100% { transform: none; } 90% { transform: translateY(-1.4px) rotate(-5deg); } 94% { transform: translateY(-1.4px) rotate(5deg); } 97% { transform: rotate(-2deg); } }
 
-.kicker { margin: clamp(18px, 3.5vh, 30px) 0 0; display: inline-flex; align-items: center; gap: 12px; font: 700 12px var(--mono); letter-spacing: .3em; text-transform: uppercase; color: var(--rose); animation: fade .9s var(--ease) .25s both; }
-.kicker::before, .kicker::after { content: ""; width: 34px; height: 1px; background: linear-gradient(90deg, transparent, var(--rose)); }
-.kicker::after { transform: scaleX(-1); }
-h1 { margin: 12px 0 0; font-size: clamp(36px, 8.6cqi, 92px); font-weight: 800; letter-spacing: -.04em; line-height: 1; white-space: nowrap;
+.kicker { margin: clamp(18px, 3.5vh, 28px) 0 0; display: inline-flex; align-items: center; gap: 12px; font: 700 12px var(--mono); letter-spacing: .3em; text-transform: uppercase; color: var(--rose); animation: fade .9s var(--ease) .25s both; }
+.kicker b { color: var(--dim); font-weight: 500; letter-spacing: .1em; }
+h1 { margin: 10px 0 0; font-size: clamp(30px, 10.2cqi, 80px); font-weight: 800; letter-spacing: -.04em; line-height: 1; white-space: nowrap;
   background: linear-gradient(100deg, #fff 0%, var(--blush) 30%, #fff 45%, var(--rose) 60%, #fff 75%, var(--blush) 100%); background-size: 300% 100%;
   -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 30px rgba(255,65,85,.35));
   animation: fade .9s var(--ease) .35s both, shimmer 7s ease-in-out infinite 1.5s; }
 @keyframes shimmer { 0%, 100% { background-position: 100% 0; } 50% { background-position: 0 0; } }
-h2 { margin: 14px 0 0; font-size: clamp(18px, 3.2cqi, 26px); font-weight: 700; color: var(--ink); opacity: .95; animation: fade .9s var(--ease) .45s both; }
-.msg { margin: 14px auto 0; max-width: 560px; color: var(--muted); font-size: clamp(15px, 2.4cqi, 18px); line-height: 1.65; animation: fade .9s var(--ease) .55s both; }
+h2 { margin: 12px 0 0; font-size: clamp(18px, 4.2cqi, 24px); font-weight: 700; opacity: .95; animation: fade .9s var(--ease) .45s both; }
+.msg { margin: 12px 0 0; max-width: 540px; color: var(--muted); font-size: clamp(15px, 3.2cqi, 17px); line-height: 1.65; animation: fade .9s var(--ease) .55s both; }
+@media (max-width: 960px) { .msg { margin-left: auto; margin-right: auto; } }
 .msg strong { color: var(--ink); font-weight: 700; }
 @keyframes fade { from { opacity: 0; transform: translateY(14px); } }
 
-/* Glas-Karten mit Status */
-.cards { margin: clamp(20px, 4vh, 34px) auto 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; max-width: 680px; animation: fade .9s var(--ease) .7s both; }
-@media (max-width: 560px) { .cards { grid-template-columns: 1fr; max-width: 360px; } }
-.c { position: relative; overflow: hidden; display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 18px; text-align: left;
-  background: linear-gradient(160deg, rgba(40,14,22,.7), rgba(16,6,10,.7)); border: 1px solid var(--line-2); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-  box-shadow: 0 20px 50px -25px rgba(0,0,0,.9); }
-.c::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 40%, rgba(255,255,255,.07) 50%, transparent 60%); transform: translateX(-120%); animation: sweep 6s ease-in-out infinite; }
-.c:nth-child(2)::after { animation-delay: .4s; } .c:nth-child(3)::after { animation-delay: .8s; }
-@keyframes sweep { 0%, 70% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
-.c .ic { flex: none; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: rgba(255,65,85,.12); border: 1px solid rgba(255,65,85,.32); }
-.c .ic svg { width: 19px; height: 19px; fill: var(--rose); }
-.c .ic.gold { background: rgba(243,199,140,.1); border-color: rgba(243,199,140,.3); } .c .ic.gold svg { fill: var(--gold-hi); }
-.c small { display: block; font: 600 10.5px var(--mono); letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
-.c b { display: block; margin-top: 3px; font: 700 16px var(--mono); font-variant-numeric: tabular-nums; }
-.c b.red { color: var(--rose); }
-.ring { flex: none; width: 38px; height: 38px; transform: rotate(-90deg); }
-.ring circle { fill: none; stroke-width: 3; }
-.ring .bgc { stroke: rgba(255,255,255,.1); }
-.ring .fg { stroke: var(--gold-hi); stroke-dasharray: 97; stroke-dashoffset: 97; stroke-linecap: round; filter: drop-shadow(0 0 4px var(--gold-hi)); }
-.ring.go .fg { animation: fill 2s linear forwards; }
-@keyframes fill { to { stroke-dashoffset: 0; } }
-.note { margin: 18px 0 0; color: var(--muted); font-size: 13px; animation: fade .9s var(--ease) .85s both; }
-.note i { font-style: normal; display: inline-block; width: 6px; height: 6px; margin-right: 8px; border-radius: 50%; background: var(--gold-hi); vertical-align: 2px; animation: blink 1.4s ease-in-out infinite; }
-@keyframes blink { 50% { opacity: .2; } }
+/* Diagnose-Terminal */
+.term { position: relative; border-radius: 18px; overflow: hidden; background: linear-gradient(170deg, rgba(30,10,16,.82), rgba(10,4,7,.88)); border: 1px solid var(--line-2);
+  box-shadow: 0 40px 90px -40px rgba(0,0,0,.95), 0 0 0 1px rgba(255,65,85,.08), 0 0 60px -30px rgba(255,65,85,.6); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  font-family: var(--mono); animation: fade .9s var(--ease) .6s both; text-align: left; }
+.term::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(255,255,255,.04), transparent 30%); }
+.tbar { display: flex; align-items: center; gap: 8px; padding: 11px 14px; border-bottom: 1px solid var(--line); background: rgba(255,255,255,.025); }
+.tbar i { width: 10px; height: 10px; border-radius: 50%; background: #3A2A2E; }
+.tbar i:nth-child(1) { background: #FF5F57; } .tbar i:nth-child(2) { background: #FEBC2E; } .tbar i:nth-child(3) { background: #28C840; }
+.tbar span { margin-left: 8px; font-size: 12px; color: var(--muted); letter-spacing: .04em; }
+.tbar b { margin-left: auto; font-size: 11px; font-weight: 700; color: var(--rose); letter-spacing: .14em; }
+.tbody { padding: 14px 16px 12px; }
+.kv { display: grid; grid-template-columns: 9.5em 1fr; gap: 6px 12px; font-size: 13px; line-height: 1.45; }
+.kv dt { color: var(--dim); letter-spacing: .08em; text-transform: uppercase; font-size: 11.5px; padding-top: 1px; }
+.kv dd { margin: 0; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.kv .red { color: var(--rose); } .kv .ok { color: var(--ok); } .kv .gold { color: var(--gold-hi); } .kv .cy { color: var(--cyan); }
+.prog { margin-top: 12px; height: 3px; border-radius: 3px; background: rgba(255,255,255,.08); overflow: hidden; }
+.prog i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--gold), var(--gold-hi)); box-shadow: 0 0 8px var(--gold-hi); }
+.prog.go i { animation: fill 2s linear forwards; }
+@keyframes fill { to { width: 100%; } }
+.prompt { margin-top: 11px; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prompt::before { content: "root@sicherheitsmodus:~$ "; color: var(--ok); }
+.prompt #typed::after { content: "▌"; margin-left: 1px; color: var(--rose); animation: blink 1s steps(2) infinite; }
+@keyframes blink { 50% { opacity: .15; } }
+@media (max-width: 420px) { .kv { grid-template-columns: 8em 1fr; font-size: 12px; } .prompt::before { content: "$ "; } }
 
-/* ---------- unten: Laufzeile + Powered by ---------- */
-.foot { padding: 0 0 calc(14px + env(safe-area-inset-bottom, 0px)); animation: fade 1s var(--ease) 1s both; }
+/* ---------- unten: Laufzeile, Schutz-Hinweis, Powered by ---------- */
+.foot { padding: 0 0 calc(12px + env(safe-area-inset-bottom, 0px)); animation: fade 1s var(--ease) 1s both; }
 .ticker { overflow: hidden; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: rgba(20,8,12,.45); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
   mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); }
 .ticker .track { display: flex; width: max-content; animation: run 40s linear infinite; }
-.ticker span { flex: none; padding: 10px 0; white-space: nowrap; font: 600 12px var(--mono); letter-spacing: .28em; color: var(--muted); }
+.ticker span { flex: none; padding: 9px 0; white-space: nowrap; font: 600 12px var(--mono); letter-spacing: .28em; color: var(--muted); }
 .ticker em { font-style: normal; color: var(--rose); margin: 0 18px; }
 @keyframes run { to { transform: translateX(-50%); } }
-.brand { margin-top: 12px; text-align: center; font-size: 13px; color: var(--muted); }
+.guard { margin: 12px auto 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 10px; padding: 0 16px; font-size: 13px; color: var(--muted); text-align: center; }
+.guard svg { width: 16px; height: 16px; fill: var(--ok); flex: none; }
+.badge { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 99px; font: 700 12px var(--mono); letter-spacing: .04em; color: var(--ink);
+  background: rgba(255,255,255,.05); border: 1px solid var(--line-2); }
+.badge i { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+.badge.cf i { background: #F6821F; box-shadow: 0 0 8px #F6821F; }
+.brand { margin-top: 8px; text-align: center; font-size: 12.5px; color: var(--dim); }
 .brand b { font-weight: 800; background: linear-gradient(100deg, var(--gold-hi), #fff, var(--gold-hi)); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer 4s ease-in-out infinite; }
 
-@media (max-height: 700px) { .vault { width: 150px; } .cards { margin-top: 16px; } .note { display: none; } }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } #embers { display: none; } }
+@media (max-height: 720px) { .vault { width: 120px; } .kicker { margin-top: 14px; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } #embers, .scan { display: none; } }
 </style>
 </head>
 <body>
 <div class="sky" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="grid" aria-hidden="true"></div>
 <canvas id="embers" aria-hidden="true"></canvas>
+<div class="scan" aria-hidden="true"></div>
 <div class="vignette" aria-hidden="true"></div>
+<div class="lines" aria-hidden="true"></div>
 <div class="grain" aria-hidden="true"></div>
 
 <header class="top">
   <span class="pill alert">Sicherheitsmodus aktiv</span>
-  <span class="pill clock" id="clock">--:--:--</span>
+  <div class="r"><span class="pill code">HTTP 503</span><span class="pill clock" id="clock">--:--:--</span></div>
 </header>
 
 <main>
   <div class="wrap" role="alert">
-    <div class="vault" aria-hidden="true">
-      <svg class="rings" viewBox="0 0 200 200">
-        <defs>
-          <linearGradient id="gr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF8A96"/><stop offset="1" stop-color="#FF4155"/></linearGradient>
-          <linearGradient id="gg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F3C78C"/><stop offset="1" stop-color="#C8955A"/></linearGradient>
-        </defs>
-        <!-- äußerer Ring mit feiner Skala -->
-        <g class="spin s1"><circle cx="100" cy="100" r="96" fill="none" stroke="rgba(255,138,150,.25)" stroke-width="1"/>
-          <circle cx="100" cy="100" r="92" fill="none" stroke="rgba(255,138,150,.55)" stroke-width="4" stroke-dasharray="1 4.78"/></g>
-        <!-- goldene Bogensegmente -->
-        <g class="spin s2"><circle cx="100" cy="100" r="82" fill="none" stroke="url(#gg)" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="70 58.8" opacity=".85"/></g>
-        <!-- schneller Scan-Bogen mit Punkt -->
-        <g class="spin s3"><circle cx="100" cy="100" r="73" fill="none" stroke="url(#gr)" stroke-width="2" stroke-linecap="round" stroke-dasharray="40 418.7"/>
-          <circle cx="173" cy="100" r="3.2" fill="#FFD3D8"/></g>
-        <!-- innerer Ring mit Zahnkranz -->
-        <g class="spin s4"><circle cx="100" cy="100" r="66" fill="none" stroke="rgba(255,138,150,.35)" stroke-width="6" stroke-dasharray="3 7.37"/></g>
-      </svg>
-      <div class="core">
-        <svg viewBox="0 0 24 24"><defs><linearGradient id="lk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF1F2"/><stop offset="1" stop-color="#FF8A96"/></linearGradient></defs>
-          <path class="shackle" d="M7 10V7a5 5 0 0 1 10 0v3h-2V7a3 3 0 0 0-6 0v3z" fill="url(#lk)"/>
-          <path d="M5 10h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1m7 3.2a1.8 1.8 0 0 0-1 3.3V19h2v-2.5a1.8 1.8 0 0 0-1-3.3" fill="url(#lk)"/></svg>
+    <div class="left">
+      <div class="vault" aria-hidden="true">
+        <svg class="rings" viewBox="0 0 200 200">
+          <defs>
+            <linearGradient id="gr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF8A96"/><stop offset="1" stop-color="#FF4155"/></linearGradient>
+            <linearGradient id="gg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F3C78C"/><stop offset="1" stop-color="#C8955A"/></linearGradient>
+          </defs>
+          <g class="spin s1"><circle cx="100" cy="100" r="96" fill="none" stroke="rgba(255,138,150,.25)" stroke-width="1"/>
+            <circle cx="100" cy="100" r="92" fill="none" stroke="rgba(255,138,150,.55)" stroke-width="4" stroke-dasharray="1 4.78"/></g>
+          <g class="spin s2"><circle cx="100" cy="100" r="82" fill="none" stroke="url(#gg)" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="70 58.8" opacity=".85"/></g>
+          <g class="spin s3"><circle cx="100" cy="100" r="73" fill="none" stroke="url(#gr)" stroke-width="2" stroke-linecap="round" stroke-dasharray="40 418.7"/>
+            <circle cx="173" cy="100" r="3.2" fill="#FFD3D8"/></g>
+          <g class="spin s4"><circle cx="100" cy="100" r="66" fill="none" stroke="rgba(255,138,150,.35)" stroke-width="6" stroke-dasharray="3 7.37"/></g>
+        </svg>
+        <div class="core">
+          <svg viewBox="0 0 24 24"><defs><linearGradient id="lk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF1F2"/><stop offset="1" stop-color="#FF8A96"/></linearGradient></defs>
+            <path class="shackle" d="M7 10V7a5 5 0 0 1 10 0v3h-2V7a3 3 0 0 0-6 0v3z" fill="url(#lk)"/>
+            <path d="M5 10h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1m7 3.2a1.8 1.8 0 0 0-1 3.3V19h2v-2.5a1.8 1.8 0 0 0-1-3.3" fill="url(#lk)"/></svg>
+        </div>
+      </div>
+
+      <div class="kicker">Zugriff gesperrt <b>// ERR_503</b></div>
+      <h1>Sicherheitsmodus</h1>
+      <h2>Die Webseite ist vorübergehend gesperrt</h2>
+      <p class="msg">Die Webseite wurde wegen <strong>technischen Schwierigkeiten</strong> in einen Sicherheitsmodus gestellt. Bitte kontaktieren Sie einen <strong>Admin dieser Webseite</strong>.</p>
+    </div>
+
+    <div class="term">
+      <div class="tbar"><i></i><i></i><i></i><span>sicherheitsmodus — diagnose</span><b>LIVE</b></div>
+      <div class="tbody">
+        <dl class="kv">
+          <dt>Status</dt><dd class="red">503 · Service Unavailable</dd>
+          <dt>Modus</dt><dd class="red">gesperrt durch Admin</dd>
+          <dt>Gesperrt seit</dt><dd class="gold" id="since">wird ermittelt …</dd>
+          <dt>Host</dt><dd id="host">–</dd>
+          <dt>Pfad</dt><dd id="path">–</dd>
+          <dt>Verbindung</dt><dd id="conn">–</dd>
+          <dt>Latenz</dt><dd class="cy" id="lat">–</dd>
+          <dt>Prüfungen</dt><dd id="checks">0</dd>
+          <dt>Client</dt><dd id="client">–</dd>
+          <dt>Geräte-ID</dt><dd id="dev">–</dd>
+        </dl>
+        <div class="prog" id="prog"><i></i></div>
+        <div class="prompt"><span id="typed"></span></div>
       </div>
     </div>
-
-    <div class="kicker">Zugriff gesperrt</div>
-    <h1>Sicherheitsmodus</h1>
-    <h2>Die Webseite ist vorübergehend gesperrt</h2>
-    <p class="msg">Die Webseite wurde wegen <strong>technischen Schwierigkeiten</strong> in einen Sicherheitsmodus gestellt. Bitte kontaktieren Sie einen <strong>Admin dieser Webseite</strong>.</p>
-
-    <div class="cards">
-      <div class="c"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 1 3 5v6c0 5.6 3.8 10.7 9 12 5.2-1.3 9-6.4 9-12V5z"/></svg></span><div><small>Status</small><b class="red">Gesperrt</b></div></div>
-      <div class="c"><span class="ic gold"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m0 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16m1 2.5h-2v6.3l4.6 2.8 1-1.7-3.6-2.1z"/></svg></span><div><small>Gesperrt seit</small><b id="since">gerade eben</b></div></div>
-      <div class="c"><svg class="ring" id="ring" viewBox="0 0 38 38"><circle class="bgc" cx="19" cy="19" r="15.5"/><circle class="fg" cx="19" cy="19" r="15.5"/></svg><div><small>Prüfung</small><b>alle 2 s</b></div></div>
-    </div>
-    <p class="note"><i></i>Die Seite öffnet sich automatisch wieder, sobald sie verfügbar ist.</p>
   </div>
 </main>
 
@@ -178,49 +217,75 @@ h2 { margin: 14px 0 0; font-size: clamp(18px, 3.2cqi, 26px); font-weight: 700; c
     <span>SICHERHEITSMODUS AKTIV<em>✦</em>ZUGRIFF VORÜBERGEHEND GESPERRT<em>✦</em>BITTE ADMIN KONTAKTIEREN<em>✦</em>SICHERHEITSMODUS AKTIV<em>✦</em>ZUGRIFF VORÜBERGEHEND GESPERRT<em>✦</em>BITTE ADMIN KONTAKTIEREN<em>✦</em></span>
     <span>SICHERHEITSMODUS AKTIV<em>✦</em>ZUGRIFF VORÜBERGEHEND GESPERRT<em>✦</em>BITTE ADMIN KONTAKTIEREN<em>✦</em>SICHERHEITSMODUS AKTIV<em>✦</em>ZUGRIFF VORÜBERGEHEND GESPERRT<em>✦</em>BITTE ADMIN KONTAKTIEREN<em>✦</em></span>
   </div></div>
+  <div class="guard">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1 3 5v6c0 5.6 3.8 10.7 9 12 5.2-1.3 9-6.4 9-12V5zm-1.2 15.2L7 12.4l1.4-1.4 2.4 2.4 4.8-4.8L17 10z"/></svg>
+    <span>Website ist geschützt durch</span><span class="badge cf"><i></i>Cloudflare</span><span>und</span><span class="badge"><i></i>Packet Decreaser</span>
+  </div>
   <div class="brand">Powered by <b>Stone Plugins</b></div>
 </footer>
 
 <script src="/live.js"></script>
 <script>
 (function () {
+  const $ = (id) => document.getElementById(id);
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // Uhr
-  const clock = document.getElementById('clock');
-  const tick = () => { clock.textContent = new Date().toLocaleTimeString('de-DE'); };
+  const tick = () => { $('clock').textContent = new Date().toLocaleTimeString('de-DE'); };
   tick(); setInterval(tick, 1000);
+
+  // Echte Angaben aus dem Browser
+  $('host').textContent = location.host;
+  $('path').textContent = location.pathname + location.search;
+  $('conn').innerHTML = location.protocol === 'https:' ? '<span class="ok">HTTPS · TLS-verschlüsselt</span>' : 'HTTP · unverschlüsselt';
+  const ua = navigator.userAgent, touch = (navigator.maxTouchPoints || 0) > 1;
+  const os = /iPad/.test(ua) || (/Macintosh/.test(ua) && touch) ? 'iPad' : /iPhone/.test(ua) ? 'iPhone' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Macintosh/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : 'Gerät';
+  const br = /Edg\//.test(ua) ? 'Edge' : /SamsungBrowser/.test(ua) ? 'Samsung' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : 'Browser';
+  $('client').textContent = os + ' · ' + br + ' · ' + screen.width + '×' + screen.height;
+  if (window.Live) $('dev').textContent = Live.device.slice(0, 12) + '…';
 
   // „Gesperrt seit“ kommt mit dem Lebenszeichen vom Server (Zeitpunkt des Einschaltens)
   let since = null;
   const fmtSince = () => {
     if (!since) return;
     const d = new Date(since * 1000), min = Math.round((Date.now() - d) / 60000), t = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-    document.getElementById('since').textContent = min < 1 ? t + ' Uhr' : min < 60 ? t + ' Uhr · ' + min + ' Min.' : (new Date().toDateString() === d.toDateString() ? t + ' Uhr' : d.toLocaleDateString('de-DE') + ' ' + t);
+    const day = new Date().toDateString() === d.toDateString() ? '' : d.toLocaleDateString('de-DE') + ' ';
+    $('since').textContent = day + t + ' Uhr' + (min >= 1 ? ' · vor ' + (min < 60 ? min + ' Min.' : Math.floor(min / 60) + ' Std. ' + (min % 60) + ' Min.') : '');
   };
   addEventListener('live', (e) => { if (e.detail && e.detail.wartung_seit) { since = e.detail.wartung_seit; fmtSince(); } });
   setInterval(fmtSince, 30000);
 
+  // Terminal-Zeile tippt wechselnde Meldungen
+  const lines = ['sicherheitsmodus --status', 'zugriff gesperrt, alle inhalte gesichert', 'warte auf freigabe durch admin', 'pruefe freigabe alle 2 s …'];
+  if (reduce) $('typed').textContent = lines[2];
+  else (async function loop() {
+    for (let n = 0; ; n = (n + 1) % lines.length) {
+      for (let i = 1; i <= lines[n].length; i++) { $('typed').textContent = lines[n].slice(0, i); await new Promise((r) => setTimeout(r, 40)); }
+      await new Promise((r) => setTimeout(r, 2000));
+      for (let i = lines[n].length; i >= 0; i--) { $('typed').textContent = lines[n].slice(0, i); await new Promise((r) => setTimeout(r, 12)); }
+      await new Promise((r) => setTimeout(r, 300));
+    }
+  })();
+
   // Glut: rote und goldene Funken steigen langsam auf
   (function embers() {
     if (reduce) return;
-    const c = document.getElementById('embers'), g = c.getContext('2d');
+    const c = $('embers'), g = c.getContext('2d');
     let W = 0, H = 0, ps = [], run = true;
+    function spawn(any) { return { x: Math.random() * W, y: any ? Math.random() * H : H + 10, r: Math.random() * 1.6 + .4, v: Math.random() * .35 + .12, p: Math.random() * 6.3, gold: Math.random() < .3 }; }
     function size() {
       const dpr = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight;
       c.width = W * dpr; c.height = H * dpr; c.style.width = W + 'px'; c.style.height = H + 'px'; g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ps = Array.from({ length: Math.round(Math.min(90, W * H / 14000)) }, () => spawn(true));
+      ps = Array.from({ length: Math.round(Math.min(80, W * H / 16000)) }, () => spawn(true));
     }
-    function spawn(any) { return { x: Math.random() * W, y: any ? Math.random() * H : H + 10, r: Math.random() * 1.8 + .4, v: Math.random() * .35 + .12, p: Math.random() * 6.3, gold: Math.random() < .3 }; }
     function frame(t) {
       if (!run) return;
       g.clearRect(0, 0, W, H);
       for (let i = 0; i < ps.length; i++) {
         const p = ps[i]; p.y -= p.v; p.x += Math.sin(t / 2200 + p.p) * .25;
         if (p.y < -10) ps[i] = spawn(false);
-        const a = Math.max(0, .15 + .5 * Math.sin(t / 900 + p.p)) * Math.min(1, p.y / (H * .5) + .2);
-        g.globalAlpha = a; g.fillStyle = p.gold ? '#F3C78C' : '#FF6B7A';
-        g.shadowColor = g.fillStyle; g.shadowBlur = 8;
+        g.globalAlpha = Math.max(0, .15 + .5 * Math.sin(t / 900 + p.p)) * Math.min(1, p.y / (H * .5) + .2);
+        g.fillStyle = p.gold ? '#F3C78C' : '#FF6B7A'; g.shadowColor = g.fillStyle; g.shadowBlur = 8;
         g.beginPath(); g.arc(p.x, p.y, p.r, 0, 6.283); g.fill();
       }
       requestAnimationFrame(frame);
@@ -230,22 +295,22 @@ h2 { margin: 14px 0 0; font-size: clamp(18px, 3.2cqi, 26px); font-weight: 700; c
     requestAnimationFrame(frame);
   })();
 
-  // Ring zeigt den Takt der automatischen Prüfung
-  const ring = document.getElementById('ring');
-  function restartRing() { ring.classList.remove('go'); void ring.getBoundingClientRect(); ring.classList.add('go'); }
-  restartRing();
-
-  // Live: alle 2 Sekunden nachfragen; ist der Sicherheitsmodus aus, dieselbe Adresse neu laden.
+  // Live: alle 2 Sekunden nachfragen (Latenz wird dabei gemessen); ist der Sicherheitsmodus aus, dieselbe Adresse neu laden.
   // (Nur wenn diese Seite als Ersatz für eine gesperrte Adresse kam; direkt aufgerufen bleibt sie stehen.)
-  const direct = location.pathname === '/wartung.html';
+  const direct = location.pathname === '/wartung.html', prog = $('prog');
+  let checks = 0;
   async function check() {
-    restartRing();
-    if (direct) return;
+    prog.classList.remove('go'); void prog.offsetWidth; prog.classList.add('go');
     try {
+      const t0 = performance.now();
       const r = await fetch('/wartung-status', { cache: 'no-store' });
-      if (r.ok && !(await r.json()).wartung) location.reload();
-    } catch (e) {}
+      const j = await r.json();
+      $('lat').textContent = Math.round(performance.now() - t0) + ' ms';
+      $('checks').textContent = ++checks;
+      if (!direct && r.ok && !j.wartung) location.reload();
+    } catch (e) { $('lat').textContent = 'keine Verbindung'; }
   }
+  check();
   setInterval(() => { if (document.visibilityState === 'visible') check(); }, 2000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
 })();

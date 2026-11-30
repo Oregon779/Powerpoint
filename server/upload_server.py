@@ -20,6 +20,15 @@ Admin-Zentrale (alle mit Header X-Admin-Key, Zustand in $STATE_DIRECTORY/admin.j
   POST   /api/admin/reload            {"device"} oder {"all": true}     Neuladen erzwingen
   POST   /api/admin/rename            {"id", "title"}
   POST   /api/admin/delete            {"id"}
+  POST   /api/admin/restore           {"tid"}                           Papierkorb: wiederherstellen
+  POST   /api/admin/purge             {"tid"} oder {"all": true}        Papierkorb: endgültig löschen
+  POST   /api/admin/poll-delete       {"code"}                          Umfrage löschen
+Live-Umfragen (Code = 4 Ziffern; Steuern mit Header X-Poll-Host, den nur der Ersteller bekommt):
+  POST   /api/poll/neu                {"q", "opts": [...], "type": "poll"|"quiz", "correct"}
+  GET    /api/poll/<code>             Frage, Antworten, Stimmen, eigene Stimme (Header X-Device)
+  GET    /api/poll/<code>/warten?v=N  wartet bis zu 25 s auf eine Änderung (Long-Polling)
+  POST   /api/poll/<code>/stimme      {"opt": n}  eine Stimme pro Gerät, änderbar solange offen
+  POST   /api/poll/<code>/steuern     {"action": "open"|"close"|"reveal"|"reset"|"delete"}
 Besucher:
   POST   /api/live                    Lebenszeichen jeder offenen Seite (alle 10 s), Antwort: gesperrt? Nachricht?
 
@@ -42,6 +51,7 @@ import json
 import os
 import re
 import secrets
+import shutil
 import sys
 import tempfile
 import threading
@@ -100,8 +110,10 @@ def title_from_html(data):
 
 # ---------- Admin-Zentrale: Zustand, Besucher, Sperren ----------
 LOCK = threading.RLock()
-STATE = {"labels": {}, "blocked": {"device": {}, "ip": {}}, "settings": {"upload": True, "delete": True},
-         "message": None, "dm": {}, "log": [], "views": {}, "reload_all": 0}
+STATE = {"labels": {}, "blocked": {"device": {}, "ip": {}}, "settings": {"upload": True, "delete": True, "polls": True},
+         "message": None, "dm": {}, "log": [], "views": {}, "reload_all": 0, "trash": [], "polls": {}}
+TRASH_DAYS = 7
+CHANGED = threading.Condition(LOCK)  # weckt wartende Umfrage-Anzeigen bei jeder Änderung
 SESSIONS = {}   # Gerät -> was es gerade offen hat (nur im Speicher)
 RELOAD = set()  # Geräte, die beim nächsten Lebenszeichen neu laden sollen
 ONLINE_SECS = 30
@@ -146,6 +158,57 @@ def wartung_since():
         return None
 
 
+def trash_dir():
+    d = os.path.join(STATE_DIR, "papierkorb")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def trash_purge_old():
+    """Einträge, die länger als TRASH_DAYS im Papierkorb liegen, endgültig entfernen."""
+    now, keep = time.time(), []
+    for t in STATE["trash"]:
+        if now - t["deleted"] > TRASH_DAYS * 86400:
+            try:
+                os.remove(os.path.join(trash_dir(), t["tid"] + ".html"))
+            except OSError:
+                pass
+            STATE["views"].pop(t["id"], None)
+        else:
+            keep.append(t)
+    STATE["trash"] = keep
+
+
+def trash_move(item, dev, ip, admin=False):
+    """Präsentation in den Papierkorb verschieben statt sie zu löschen."""
+    with LOCK:
+        tid = "%s-%d" % (item["id"], int(time.time() * 1000))
+        src = os.path.join(DIR, item["id"] + ".html")
+        if os.path.exists(src):
+            shutil.move(src, os.path.join(trash_dir(), tid + ".html"))
+        STATE["trash"].insert(0, dict(item, tid=tid, deleted=time.time(), by=("Admin" if admin else STATE["labels"].get(dev, "") or (dev[:8] if dev else "")), ip=ip))
+        trash_purge_old()
+        write_list([i for i in read_list() if i["id"] != item["id"]])
+        state_save()
+        log_event("papierkorb", "„%s“ gelöscht (7 Tage wiederherstellbar)" % item["title"], dev, ip, admin=admin)
+
+
+def poll_view(p, dev=""):
+    counts = [0] * len(p["opts"])
+    for v in p["votes"].values():
+        if 0 <= v < len(counts):
+            counts[v] += 1
+    return {"code": p["code"], "q": p["q"], "opts": p["opts"], "type": p["type"], "state": p["state"], "counts": counts,
+            "total": sum(counts), "mine": p["votes"].get(dev), "correct": p["correct"] if p["state"] == "aufgeloest" else None,
+            "v": p["v"], "created": p["created"]}
+
+
+def poll_changed(p):
+    p["v"] += 1
+    state_save()
+    CHANGED.notify_all()
+
+
 def blocked(dev, ip):
     b = STATE["blocked"]
     return (dev and dev in b["device"]) or (ip and ip in b["ip"])
@@ -181,7 +244,7 @@ def ua_info(ua, touch):
 
 # ---------- TV-Modus: Räume im Speicher ----------
 CODE_RE = re.compile(r"^[0-9]{4}$")
-TV_CMDS = {"next", "prev", "open", "home"}
+TV_CMDS = {"next", "prev", "open", "home", "poll"}
 
 
 class Room:
@@ -339,10 +402,14 @@ class Handler(BaseHTTPRequestHandler):
             visitors_today = sum(1 for s in SESSIONS.values() if time.strftime("%Y-%m-%d", time.localtime(s.get("first", 0))) == today
                                  or time.strftime("%Y-%m-%d", time.localtime(s.get("last", 0) or 0)) == today)
             pres = [dict(i, views=STATE["views"].get(i["id"], 0)) for i in read_list()]
+            trash_purge_old()
+            trash = [dict(t, left=max(0, TRASH_DAYS * 86400 - (now - t["deleted"]))) for t in STATE["trash"]]
+            polls = sorted((poll_view(p) for p in STATE["polls"].values()), key=lambda x: -x["created"])
             blk = {t: [dict(v, value=k, label=STATE["labels"].get(k, "") if t == "device" else "") for k, v in STATE["blocked"][t].items()]
                    for t in ("device", "ip")}
             return self.reply(200, {"wartung": os.path.exists(FLAG), "wartung_seit": wartung_since(), "settings": STATE["settings"], "message": STATE["message"],
                                     "sessions": sessions, "blocked": blk, "presentations": pres, "log": STATE["log"][-120:][::-1],
+                                    "trash": trash, "polls": polls,
                                     "me": me, "my_ip": my_ip,
                                     "stats": {"online": sum(1 for x in sessions if x["online"]), "today": visitors_today, "presentations": len(pres)}})
 
@@ -350,12 +417,12 @@ class Handler(BaseHTTPRequestHandler):
         d, me, my_ip, now = self.body_json(), self.dev(), self.ip(), time.time()
         with LOCK:
             if action == "settings":
-                for k in ("upload", "delete"):
+                for k in ("upload", "delete", "polls"):
                     if k in d:
                         STATE["settings"][k] = bool(d[k])
                 state_save()
-                log_event("einstellung", "Hochladen %s, Löschen %s" % ("erlaubt" if STATE["settings"]["upload"] else "gesperrt",
-                                                                      "erlaubt" if STATE["settings"]["delete"] else "gesperrt"), me, my_ip, admin=True)
+                yn = lambda k: "erlaubt" if STATE["settings"].get(k, True) else "gesperrt"
+                log_event("einstellung", "Hochladen %s, Löschen %s, Umfragen %s" % (yn("upload"), yn("delete"), yn("polls")), me, my_ip, admin=True)
                 return self.reply(200, {"ok": True, "settings": STATE["settings"]})
             if action == "label":
                 dev, label = str(d.get("device") or ""), str(d.get("label") or "").strip()[:40]
@@ -422,15 +489,144 @@ class Handler(BaseHTTPRequestHandler):
                     write_list(items)
                     log_event("umbenannt", "„%s“ → „%s“" % (old, title), me, my_ip, admin=True)
                 else:
-                    try:
-                        os.remove(os.path.join(DIR, pid + ".html"))
-                    except FileNotFoundError:
-                        pass
-                    write_list([i for i in items if i["id"] != pid])
-                    STATE["views"].pop(pid, None)
-                    state_save()
-                    log_event("gelöscht", "„%s“" % item["title"], me, my_ip, admin=True)
+                    trash_move(item, me, my_ip, admin=True)
                 return self.reply(200, {"ok": True})
+            if action == "restore":
+                t = next((x for x in STATE["trash"] if x["tid"] == d.get("tid")), None)
+                if not t:
+                    return self.reply(404, {"error": "Nicht mehr im Papierkorb"})
+                items = read_list()
+                taken = {i["id"] for i in items}
+                pid, n = t["id"], 2
+                while pid in taken:
+                    pid, n = "%s-%d" % (t["id"], n), n + 1
+                src = os.path.join(trash_dir(), t["tid"] + ".html")
+                if not os.path.exists(src):
+                    return self.reply(410, {"error": "Datei fehlt im Papierkorb"})
+                shutil.move(src, os.path.join(DIR, pid + ".html"))
+                os.chmod(os.path.join(DIR, pid + ".html"), 0o644)
+                items.insert(0, {"id": pid, "title": t["title"], "date": t.get("date", ""), "size": t.get("size", 0)})
+                write_list(items)
+                STATE["trash"] = [x for x in STATE["trash"] if x["tid"] != t["tid"]]
+                state_save()
+                log_event("wiederhergestellt", "„%s“" % t["title"], me, my_ip, admin=True)
+                return self.reply(200, {"ok": True, "id": pid})
+            if action == "purge":
+                gone = STATE["trash"] if d.get("all") else [x for x in STATE["trash"] if x["tid"] == d.get("tid")]
+                for t in gone:
+                    try:
+                        os.remove(os.path.join(trash_dir(), t["tid"] + ".html"))
+                    except OSError:
+                        pass
+                    STATE["views"].pop(t["id"], None)
+                ids = {t["tid"] for t in gone}
+                STATE["trash"] = [x for x in STATE["trash"] if x["tid"] not in ids]
+                state_save()
+                if gone:
+                    log_event("endgültig gelöscht", ", ".join("„%s“" % t["title"] for t in gone)[:180], me, my_ip, admin=True)
+                return self.reply(200, {"ok": True})
+            if action == "poll-delete":
+                p = STATE["polls"].pop(str(d.get("code") or ""), None)
+                if p:
+                    p["state"] = "geloescht"
+                    poll_changed(p)
+                    log_event("umfrage", "„%s“ gelöscht" % p["q"][:80], me, my_ip, admin=True)
+                return self.reply(200, {"ok": True})
+        return self.reply(404, {"error": "Nicht gefunden"})
+
+    def poll_host_ok(self, p):
+        given = self.headers.get("X-Poll-Host", "")
+        if given and hmac.compare_digest(given.encode(), p["host"].encode()):
+            return True
+        key = self.headers.get("X-Admin-Key", "")
+        return len(ADMIN_KEY) >= 16 and hmac.compare_digest(key.encode(), ADMIN_KEY.encode())
+
+    def poll(self, method, url):
+        parts = url.path.split("/")  # ["", "api", "poll", code, action?]
+        dev, ip, now = self.dev(), self.ip(), time.time()
+        if len(parts) == 4 and parts[3] == "neu" and method == "POST":
+            if blocked(dev, ip):
+                return self.reply(403, {"error": "Dein Gerät wurde vom Admin gesperrt"})
+            if not STATE["settings"].get("polls", True):
+                return self.reply(403, {"error": "Umfragen sind gerade vom Admin deaktiviert"})
+            d = self.body_json(8192)
+            q = str(d.get("q") or "").strip()[:200]
+            opts = [str(o).strip()[:80] for o in (d.get("opts") or []) if str(o).strip()][:6]
+            typ = "quiz" if d.get("type") == "quiz" else "poll"
+            correct = d.get("correct")
+            if not q or len(opts) < 2:
+                return self.reply(400, {"error": "Frage und mindestens zwei Antworten nötig"})
+            if typ == "quiz" and not (isinstance(correct, int) and 0 <= correct < len(opts)):
+                return self.reply(400, {"error": "Beim Quiz bitte die richtige Antwort markieren"})
+            with LOCK:
+                for c in [c for c, p in STATE["polls"].items() if now - p["created"] > 7 * 86400]:
+                    del STATE["polls"][c]
+                if len(STATE["polls"]) >= 300:
+                    return self.reply(503, {"error": "Zu viele Umfragen, bitte alte löschen"})
+                code = "%04d" % secrets.randbelow(10000)
+                while code in STATE["polls"]:
+                    code = "%04d" % secrets.randbelow(10000)
+                p = {"code": code, "q": q, "opts": opts, "type": typ, "correct": correct if typ == "quiz" else None, "state": "bereit",
+                     "votes": {}, "created": now, "v": 1, "host": secrets.token_urlsafe(18), "owner": dev}
+                STATE["polls"][code] = p
+                state_save()
+            log_event("umfrage", "„%s“ erstellt (Code %s)" % (q[:80], code), dev, ip)
+            return self.reply(200, dict(poll_view(p, dev), host=p["host"]))
+        if len(parts) < 4 or not CODE_RE.match(parts[3]):
+            return self.reply(404, {"error": "Nicht gefunden"})
+        code, action = parts[3], (parts[4] if len(parts) > 4 else "")
+        with LOCK:
+            p = STATE["polls"].get(code)
+            if not p:
+                return self.reply(404, {"error": "Keine Umfrage mit diesem Code"})
+            if method == "GET" and action == "":
+                return self.reply(200, poll_view(p, dev))
+            if method == "GET" and action == "warten":
+                try:
+                    since = int(parse_qs(url.query).get("v", ["0"])[0])
+                except ValueError:
+                    since = 0
+                CHANGED.wait_for(lambda: p["v"] > since or code not in STATE["polls"], 25)
+                if code not in STATE["polls"]:
+                    return self.reply(404, {"error": "Umfrage gelöscht"})
+                return self.reply(200, poll_view(p, dev))
+            if method == "POST" and action == "stimme":
+                if not dev:
+                    return self.reply(400, {"error": "Gerät unbekannt, bitte Seite neu laden"})
+                if blocked(dev, ip):
+                    return self.reply(403, {"error": "Dein Gerät wurde vom Admin gesperrt"})
+                if p["state"] != "offen":
+                    return self.reply(409, {"error": "Abstimmung ist gerade nicht offen"})
+                opt = self.body_json().get("opt")
+                if not isinstance(opt, int) or not 0 <= opt < len(p["opts"]):
+                    return self.reply(400, {"error": "Ungültige Antwort"})
+                if len(p["votes"]) >= 2000 and dev not in p["votes"]:
+                    return self.reply(503, {"error": "Zu viele Stimmen"})
+                p["votes"][dev] = opt
+                poll_changed(p)
+                return self.reply(200, poll_view(p, dev))
+            if method == "POST" and action == "steuern":
+                if not self.poll_host_ok(p):
+                    return self.reply(403, {"error": "Nur wer die Umfrage erstellt hat, kann sie steuern"})
+                a = self.body_json().get("action")
+                if a == "open":
+                    p["state"] = "offen"
+                elif a == "close":
+                    p["state"] = "geschlossen"
+                elif a == "reveal" and p["type"] == "quiz":
+                    p["state"] = "aufgeloest"
+                elif a == "reset":
+                    p["votes"], p["state"] = {}, "bereit"
+                elif a == "delete":
+                    STATE["polls"].pop(code, None)
+                    p["state"] = "geloescht"
+                    poll_changed(p)
+                    log_event("umfrage", "„%s“ gelöscht" % p["q"][:80], dev, ip)
+                    return self.reply(200, {"ok": True})
+                else:
+                    return self.reply(400, {"error": "Unbekannte Aktion"})
+                poll_changed(p)
+                return self.reply(200, poll_view(p, dev))
         return self.reply(404, {"error": "Nicht gefunden"})
 
     def tv(self, method, url):
@@ -459,15 +655,17 @@ class Handler(BaseHTTPRequestHandler):
         if action == "befehl" and method == "POST":
             d = self.body_json()
             cmd = d.get("cmd")
-            if cmd not in TV_CMDS or (cmd == "open" and not ID_RE.match(str(d.get("id") or ""))):
+            if cmd not in TV_CMDS or (cmd == "open" and not ID_RE.match(str(d.get("id") or ""))) or (cmd == "poll" and not CODE_RE.match(str(d.get("id") or ""))):
                 return self.reply(400, {"error": "Unbekannter Befehl"})
-            room.push({"cmd": cmd, "id": d.get("id") if cmd == "open" else None})
+            room.push({"cmd": cmd, "id": d.get("id") if cmd in ("open", "poll") else None})
             return self.reply(200, {"ok": True, "online": time.time() - room.tv_seen < 40})
         return self.reply(404, {"error": "Nicht gefunden"})
 
     def do_GET(self):
         if self.url().path.startswith("/api/tv/"):
             return self.tv("GET", self.url())
+        if self.url().path.startswith("/api/poll/"):
+            return self.poll("GET", self.url())
         if self.url().path == "/api/admin/data":
             if not self.admin_ok():
                 return self.reply(403, {"error": "Falscher Admin-Link"})
@@ -499,6 +697,8 @@ class Handler(BaseHTTPRequestHandler):
         url = self.url()
         if url.path.startswith("/api/tv/"):
             return self.tv("POST", url)
+        if url.path.startswith("/api/poll/"):
+            return self.poll("POST", url)
         if url.path == "/api/live":
             return self.live()
         if url.path == "/api/admin/wartung":
@@ -555,17 +755,11 @@ class Handler(BaseHTTPRequestHandler):
         pid = parse_qs(url.query).get("id", [""])[0]
         if not ID_RE.match(pid):
             return self.reply(400, {"error": "Ungültige ID"})
-        items = read_list()
-        if pid not in {i["id"] for i in items}:
+        item = next((i for i in read_list() if i["id"] == pid), None)
+        if not item:
             return self.reply(404, {"error": "Nicht gefunden"})
-        try:
-            os.remove(os.path.join(DIR, pid + ".html"))
-        except FileNotFoundError:
-            pass
-        title = next(i["title"] for i in items if i["id"] == pid)
-        write_list([i for i in items if i["id"] != pid])
-        log_event("gelöscht", "„%s“" % title, self.dev(), self.ip())
-        return self.reply(200, {"ok": True})
+        trash_move(item, self.dev(), self.ip())
+        return self.reply(200, {"ok": True, "papierkorb": True})
 
     def log_message(self, fmt, *args):
         sys.stderr.write("%s %s\n" % (self.headers.get("X-Real-IP", "-"), fmt % args))

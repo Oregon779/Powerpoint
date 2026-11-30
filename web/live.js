@@ -25,6 +25,9 @@
     if (p.indexOf("/tv") === 0) return "tv";
     if (p.indexOf("/fernbedienung") === 0) return "remote";
     if (p.indexOf("/admin") === 0) return "admin";
+    if (p.indexOf("/umfrage-live") === 0) return "pollscreen";
+    if (p.indexOf("/umfragen") === 0) return "polls";
+    if (p.indexOf("/abstimmen") === 0) return "vote";
     return "other";
   }
 

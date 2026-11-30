@@ -187,7 +187,8 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 13px; color: var(
     <h2>Was Besucher dürfen</h2>
     <div class="card">
       <div class="row"><div><b>Hochladen</b><span>Besucher können neue Präsentationen hochladen</span></div><button class="switch" id="swUpload" role="switch" aria-checked="true" aria-label="Hochladen erlauben"></button></div>
-      <div class="row"><div><b>Löschen</b><span>Besucher können Präsentationen löschen</span></div><button class="switch" id="swDelete" role="switch" aria-checked="true" aria-label="Löschen erlauben"></button></div>
+      <div class="row"><div><b>Löschen</b><span>Besucher können Präsentationen löschen (landet im Papierkorb)</span></div><button class="switch" id="swDelete" role="switch" aria-checked="true" aria-label="Löschen erlauben"></button></div>
+      <div class="row"><div><b>Live-Umfragen</b><span>Besucher können Umfragen und Quizze erstellen</span></div><button class="switch" id="swPolls" role="switch" aria-checked="true" aria-label="Umfragen erlauben"></button></div>
     </div>
     <h2>Nachricht an alle</h2>
     <div class="card">
@@ -219,6 +220,11 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 13px; color: var(
   <!-- Präsentationen -->
   <section data-pane="pres" hidden>
     <div id="pres"></div>
+    <h2>Papierkorb</h2>
+    <p class="muted small" style="margin:-4px 0 12px">Gelöschte Präsentationen bleiben 7 Tage hier und lassen sich wiederherstellen.</p>
+    <div id="trash"></div>
+    <h2>Live-Umfragen</h2>
+    <div id="polls"></div>
   </section>
 
   <!-- Sperren -->
@@ -276,7 +282,8 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 13px; color: var(
   function where(s) {
     const t = s.title ? "„" + esc(s.title) + "“" : "";
     return ({ home: "Startseite", play: "Präsentation " + t, tv: s.title ? "TV-Modus · " + t : "TV-Modus · Übersicht", remote: "Fernbedienung" + (s.title ? " · " + esc(s.title) : ""),
-      wartung: "Sperrseite (Sicherheitsmodus)", admin: "Admin-Zentrale", other: "Webseite" })[s.page] || "Webseite";
+      wartung: "Sperrseite (Sicherheitsmodus)", admin: "Admin-Zentrale", polls: "Umfragen verwalten",
+      vote: "Stimmt ab" + (s.title ? " · " + t : ""), pollscreen: "Umfrage-Großbild" + (s.title ? " · " + t : ""), other: "Webseite" })[s.page] || "Webseite";
   }
   function renderStart() {
     const d = data;
@@ -291,6 +298,7 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 13px; color: var(
     $("sBlocked").textContent = d.blocked.device.length + d.blocked.ip.length;
     $("swUpload").setAttribute("aria-checked", String(d.settings.upload !== false));
     $("swDelete").setAttribute("aria-checked", String(d.settings.delete !== false));
+    $("swPolls").setAttribute("aria-checked", String(d.settings.polls !== false));
     const m = d.message;
     $("msgActive").hidden = !m;
     if (m) $("msgActive").innerHTML = '<b>Aktive Nachricht</b> (noch ' + Math.max(1, Math.round((m.until - Date.now() / 1000) / 60)) + ' Min.): ' + esc(m.text) + ' <div class="btns"><button class="btn ghost" id="msgEnd">Nachricht beenden</button></div>';
@@ -319,12 +327,28 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 13px; color: var(
       '<span class="meta"><b>' + esc(it.title) + '</b><span>' + esc(it.date) + " · " + Math.round((it.size || 0) / 1024) + " KB · " + it.views + (it.views === 1 ? " Aufruf" : " Aufrufe") + '</span></span></div>' +
       '<div class="body" style="border-top:0;padding-top:0"><div class="btns" style="margin-top:0"><a class="btn ghost" href="/play.html?id=' + encodeURIComponent(it.id) + '" target="_blank" rel="noopener">Öffnen ↗</a><button class="btn ghost" data-a="rename">Umbenennen</button><button class="btn red" data-a="del">Löschen</button></div></div></div>').join("");
   }
+  function renderTrash() {
+    const t = data.trash || [];
+    const days = (sec) => { const d = Math.ceil(sec / 86400); return d <= 1 ? "noch heute" : "noch " + d + " Tage"; };
+    $("trash").innerHTML = t.length ? t.map((x) => '<div class="item" data-tid="' + esc(x.tid) + '"><div class="head" style="cursor:default"><span class="ico">🗑</span>' +
+      '<span class="meta"><b>' + esc(x.title) + '</b><span>gelöscht ' + ago(x.deleted) + (x.by ? " von " + esc(x.by) : "") + " · " + days(x.left) + '</span></span></div>' +
+      '<div class="body" style="border-top:0;padding-top:0"><div class="btns" style="margin-top:0"><button class="btn green" data-a="restore">Wiederherstellen</button><button class="btn red" data-a="purge">Endgültig löschen</button></div></div></div>').join("") +
+      (t.length > 1 ? '<div class="btns"><button class="btn red" data-a="purgeAll">Papierkorb leeren</button></div>' : "") : '<div class="empty">Der Papierkorb ist leer.</div>';
+  }
+  function renderPolls() {
+    const p = data.polls || [];
+    const st = { bereit: "bereit", offen: "läuft", geschlossen: "beendet", aufgeloest: "aufgelöst" };
+    $("polls").innerHTML = p.length ? p.map((x) => '<div class="item" data-code="' + esc(x.code) + '"><div class="head" style="cursor:default"><span class="ico" style="font-weight:800;color:var(--gold-hi);font-size:13px">' + esc(x.code) + '</span>' +
+      '<span class="meta"><b>' + esc(x.q) + '</b><span>' + (x.type === "quiz" ? "Quiz" : "Umfrage") + " · " + (st[x.state] || x.state) + " · " + x.total + (x.total === 1 ? " Stimme" : " Stimmen") + " · " + ago(x.created) + '</span></span></div>' +
+      '<div class="body" style="border-top:0;padding-top:0"><div class="btns" style="margin-top:0"><a class="btn ghost" href="/umfrage-live?c=' + esc(x.code) + '" target="_blank" rel="noopener">Großbild ↗</a><button class="btn red" data-a="pollDel">Löschen</button></div></div></div>').join("")
+      : '<div class="empty">Keine Live-Umfragen. Erstellen unter <a href="/umfragen" target="_blank" style="color:var(--gold-hi)">/umfragen</a>.</div>';
+  }
   function renderBlocks() {
     const row = (b, t) => '<div class="item" data-type="' + t + '" data-val="' + esc(b.value) + '"><div class="head" style="cursor:default"><span class="ico">' + (t === "ip" ? ICON.desktop : ICON.phone) + '</span><span class="meta"><b>' + esc(t === "ip" ? b.value : (b.label || "Gerät " + b.value.slice(0, 8))) + '</b><span>gesperrt ' + ago(b.t) + (b.note ? " · " + esc(b.note) : "") + '</span></span><button class="btn green" data-a="unblock">Entsperren</button></div></div>';
     $("blkDev").innerHTML = data.blocked.device.length ? data.blocked.device.map((b) => row(b, "device")).join("") : '<div class="empty">Kein Gerät gesperrt.</div>';
     $("blkIp").innerHTML = data.blocked.ip.length ? data.blocked.ip.map((b) => row(b, "ip")).join("") : '<div class="empty">Keine IP-Adresse gesperrt.</div>';
   }
-  const LOGICON = { hochgeladen: "⬆", "gelöscht": "🗑", umbenannt: "✎", sperre: "⛔", sicherheitsmodus: "🛡", nachricht: "✉", einstellung: "⚙" };
+  const LOGICON = { hochgeladen: "⬆", "gelöscht": "🗑", papierkorb: "🗑", wiederhergestellt: "♻", "endgültig gelöscht": "✖", umfrage: "▲", umbenannt: "✎", sperre: "⛔", sicherheitsmodus: "🛡", nachricht: "✉", einstellung: "⚙" };
   function renderLog() {
     const l = data.log;
     $("log").innerHTML = l.length ? l.map((e) => '<div class="logrow"><span class="dot">' + (LOGICON[e.type] || "•") + '</span><div><b>' + esc(e.type.charAt(0).toUpperCase() + e.type.slice(1)) + ':</b> ' + esc(e.text) +
@@ -337,7 +361,7 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 13px; color: var(
     // nichts neu zeichnen, während jemand gerade etwas eintippt
     const typing = document.activeElement && /TEXTAREA|INPUT|SELECT/.test(document.activeElement.tagName);
     renderStart(); if (!typing || tab !== "blocks") renderBlocks();
-    renderSessions(); renderPres(); renderLog();
+    renderSessions(); renderPres(); renderTrash(); renderPolls(); renderLog();
   }
   async function refresh() {
     if (!key || busy) return;
@@ -364,6 +388,7 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 13px; color: var(
   });
   $("swUpload").addEventListener("click", () => act("/api/admin/settings", { upload: $("swUpload").getAttribute("aria-checked") !== "true" }, "Gespeichert"));
   $("swDelete").addEventListener("click", () => act("/api/admin/settings", { delete: $("swDelete").getAttribute("aria-checked") !== "true" }, "Gespeichert"));
+  $("swPolls").addEventListener("click", () => act("/api/admin/settings", { polls: $("swPolls").getAttribute("aria-checked") !== "true" }, "Gespeichert"));
   $("msgSend").addEventListener("click", () => { const t = $("msgText").value.trim(); if (!t) { toast("Bitte erst eine Nachricht eintippen"); return; } act("/api/admin/message", { text: t, minutes: +$("msgMin").value }, "Nachricht gesendet").then(() => { $("msgText").value = ""; }); });
   $("msgActive").addEventListener("click", (e) => { if (e.target.id === "msgEnd") act("/api/admin/message", { text: "" }, "Nachricht beendet"); });
   $("reloadAll").addEventListener("click", () => { if (confirm("Alle offenen Seiten neu laden?")) act("/api/admin/reload", { all: true }, "Alle Geräte laden neu"); });
@@ -386,7 +411,19 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 13px; color: var(
     const item = e.target.closest(".item"), b = e.target.closest("[data-a]"); if (!item || !b) return;
     const it = data.presentations.find((x) => x.id === item.dataset.id); if (!it) return;
     if (b.dataset.a === "rename") { const v = prompt("Neuer Titel:", it.title); if (v && v.trim() && v.trim() !== it.title) act("/api/admin/rename", { id: it.id, title: v.trim() }, "Umbenannt"); }
-    else if (b.dataset.a === "del") { if (confirm("„" + it.title + "“ endgültig löschen?")) act("/api/admin/delete", { id: it.id }, "Gelöscht"); }
+    else if (b.dataset.a === "del") { if (confirm("„" + it.title + "“ löschen? Sie bleibt 7 Tage im Papierkorb.")) act("/api/admin/delete", { id: it.id }, "In den Papierkorb verschoben"); }
+  });
+  $("trash").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-a]"); if (!b) return;
+    if (b.dataset.a === "purgeAll") { if (confirm("Papierkorb endgültig leeren? Das kann nicht rückgängig gemacht werden.")) act("/api/admin/purge", { all: true }, "Papierkorb geleert"); return; }
+    const item = e.target.closest(".item"); if (!item) return;
+    const t = (data.trash || []).find((x) => x.tid === item.dataset.tid); if (!t) return;
+    if (b.dataset.a === "restore") act("/api/admin/restore", { tid: t.tid }, "„" + t.title + "“ wiederhergestellt");
+    else if (b.dataset.a === "purge" && confirm("„" + t.title + "“ endgültig löschen?")) act("/api/admin/purge", { tid: t.tid }, "Endgültig gelöscht");
+  });
+  $("polls").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-a=pollDel]"), item = e.target.closest(".item"); if (!b || !item) return;
+    if (confirm("Diese Umfrage löschen?")) act("/api/admin/poll-delete", { code: item.dataset.code }, "Umfrage gelöscht");
   });
   [$("blkDev"), $("blkIp")].forEach((el) => el.addEventListener("click", (e) => {
     const item = e.target.closest(".item"); if (!item || !e.target.closest("[data-a=unblock]")) return;

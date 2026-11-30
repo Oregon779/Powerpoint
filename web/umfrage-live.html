@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#04060C">
+<meta name="robots" content="noindex">
+<title>Live-Umfrage</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<style>
+/* Großbild einer Live-Umfrage: für Fernseher (TV-Modus) oder Beamer. Alles in vw, damit es überall gleich wirkt. */
+:root { --bg: #04060C; --panel: rgba(18,26,44,.72); --line: rgba(220,228,240,.12); --line-2: rgba(220,228,240,.24);
+  --ink: #F6F8FC; --muted: #98A5BA; --gold: #C8955A; --gold-hi: #F3C78C; --ok: #6EE7A8;
+  --f: "Plus Jakarta Sans", -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; color-scheme: dark; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink); font-family: var(--f); -webkit-font-smoothing: antialiased; }
+body { background: radial-gradient(60vw 50vh at 90% -10%, rgba(200,149,90,.22), transparent 60%), radial-gradient(50vw 50vh at -10% 110%, rgba(124,108,255,.18), transparent 60%), var(--bg); }
+.aur { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.aur i { position: absolute; width: 50vw; height: 50vw; border-radius: 50%; filter: blur(8vw); opacity: .35; animation: dr 24s ease-in-out infinite alternate; }
+.aur i:nth-child(1) { background: #C8955A; left: -10vw; top: -20vw; } .aur i:nth-child(2) { background: #7C6CFF; right: -15vw; bottom: -25vw; animation-delay: -8s; }
+@keyframes dr { to { transform: translate(8vw, 6vw) scale(1.1); } }
+
+#stage { position: fixed; inset: 0; display: grid; grid-template-columns: 1fr 27vw; gap: 3.5vw; padding: 4.5vh 4vw 4vh; }
+.kick { display: inline-flex; align-items: center; gap: .8vw; font-size: 1vw; font-weight: 800; letter-spacing: .3em; text-transform: uppercase; color: var(--gold-hi); }
+.state { font-size: .95vw; font-weight: 800; letter-spacing: .14em; padding: .5vw 1vw; border-radius: 99vw; border: .1vw solid var(--line-2); color: var(--muted); }
+.state.offen { color: #BDF5D6; border-color: rgba(110,231,168,.45); background: rgba(110,231,168,.08); }
+.state.offen::before { content: ""; display: inline-block; width: .6vw; height: .6vw; margin-right: .6vw; border-radius: 50%; background: var(--ok); box-shadow: 0 0 .8vw var(--ok); animation: bl 1.2s steps(2) infinite; vertical-align: .05vw; }
+@keyframes bl { 50% { opacity: .2; } }
+.state.aufgeloest { color: var(--gold-hi); border-color: rgba(243,199,140,.45); }
+h1 { margin: 2.4vh 0 0; font-size: clamp(28px, 3.8vw, 120px); font-weight: 800; letter-spacing: -.03em; line-height: 1.1; }
+.bars { margin-top: 4.5vh; font-size: 1.75vw; }
+.total { margin-top: 3vh; color: var(--muted); font-size: 1.2vw; font-weight: 600; }
+.total b { color: var(--ink); font-size: 1.8vw; font-variant-numeric: tabular-nums; }
+.wait { margin-top: 6vh; font-size: 2vw; font-weight: 700; color: var(--gold-hi); }
+.wait small { display: block; margin-top: 1vh; font-size: 1.2vw; color: var(--muted); font-weight: 500; }
+.side { align-self: center; text-align: center; padding: 2.6vw 2vw; border-radius: 2vw; background: var(--panel); border: .12vw solid var(--line); box-shadow: 0 3vw 8vw -3vw rgba(0,0,0,.8); }
+.side .k { font-size: .9vw; font-weight: 800; letter-spacing: .3em; text-transform: uppercase; color: var(--gold-hi); }
+.side h2 { margin: 1vh 0 0; font-size: 1.7vw; font-weight: 800; }
+.qr { width: 15vw; height: 15vw; margin: 2.4vh auto 0; padding: 1vw; border-radius: 1.2vw; background: #fff; box-shadow: 0 0 0 .4vw rgba(243,199,140,.25), 0 0 4vw rgba(200,149,90,.35); }
+.qr svg { width: 100%; height: 100%; display: block; }
+.code { margin-top: 2.2vh; font-size: 4vw; font-weight: 800; letter-spacing: .3em; padding-left: .3em; color: var(--gold-hi); font-variant-numeric: tabular-nums; }
+.url { margin-top: .6vh; color: var(--muted); font-size: 1vw; }
+.url b { color: var(--ink); }
+.gone { position: fixed; inset: 0; display: grid; place-items: center; font-size: 2.4vw; font-weight: 800; color: var(--muted); }
+.pw { position: fixed; right: 4vw; bottom: 2.4vh; font-size: .95vw; color: var(--muted); }
+.pw b { color: var(--gold-hi); }
+@media (max-aspect-ratio: 1/1) { /* Hochformat (z. B. Handy): untereinander */
+  #stage { grid-template-columns: 1fr; overflow: auto; padding: 5vh 5vw; }
+  .bars { font-size: 4.2vw; } h1 { font-size: 7vw; } .kick, .state { font-size: 3vw; } .total, .url { font-size: 3.5vw; } .side { order: -1; } .side h2 { font-size: 4.5vw; } .side .k { font-size: 2.6vw; }
+  .qr { width: 42vw; height: 42vw; } .code { font-size: 10vw; } .pw { display: none; }
+}
+</style>
+</head>
+<body>
+<div class="aur" aria-hidden="true"><i></i><i></i></div>
+<div id="stage" hidden>
+  <div>
+    <div style="display:flex; align-items:center; gap:1.2vw"><span class="kick" id="kind">Live-Umfrage</span><span class="state" id="state"></span></div>
+    <h1 id="q"></h1>
+    <div class="wait" id="wait" hidden>Gleich geht's los!<small>Scannt schon mal den QR-Code, die Abstimmung startet gleich.</small></div>
+    <div class="bars" id="bars"></div>
+    <div class="total" id="total"></div>
+  </div>
+  <aside class="side">
+    <div class="k">Jetzt abstimmen</div>
+    <h2>QR-Code scannen</h2>
+    <div class="qr" id="qr"></div>
+    <div class="code" id="code"></div>
+    <div class="url">oder <b id="host"></b><b>/abstimmen</b></div>
+  </aside>
+</div>
+<div class="gone" id="gone" hidden>Diese Umfrage gibt es nicht mehr.</div>
+<div class="pw">Powered by <b>Stone Plugins</b></div>
+
+<script src="/live.js"></script>
+<script src="/qrcode.js"></script>
+<script src="/poll-kit.js"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id), K = PollKit;
+  K.css();
+  const code = new URLSearchParams(location.search).get("c") || "";
+  const embedded = window.parent !== window;
+  if (!/^\d{4}$/.test(code)) { $("gone").hidden = false; return; }
+  $("code").textContent = code; $("host").textContent = location.host;
+  try { const q = qrcode(0, "M"); q.addData(location.origin + "/abstimmen?c=" + code); q.make(); $("qr").innerHTML = q.createSvgTag({ cellSize: 8, margin: 0, scalable: true }); } catch (e) {}
+
+  K.watch(code, (v) => {
+    if (!v) { $("stage").hidden = true; $("gone").hidden = false; return; }
+    $("stage").hidden = false;
+    document.title = "Umfrage: " + v.q;
+    $("kind").textContent = v.type === "quiz" ? "Live-Quiz" : "Live-Umfrage";
+    $("state").className = "state " + v.state; $("state").textContent = K.STATES[v.state] || v.state;
+    $("q").textContent = v.q;
+    $("wait").hidden = v.state !== "bereit";
+    // beim Quiz bleiben die Zahlen bis zum Auflösen verborgen, damit niemand abschreibt
+    const hide = v.type === "quiz" && v.state !== "aufgeloest";
+    $("bars").innerHTML = v.state === "bereit" ? "" : K.bars(v, { hide, counts: true });
+    $("total").innerHTML = v.state === "bereit" ? "" : "<b>" + v.total + "</b> " + (v.total === 1 ? "Stimme" : "Stimmen") + (hide && v.state === "offen" ? " · Ergebnis kommt beim Auflösen" : "");
+    if (window.Live && !embedded) Live.set({ page: "pollscreen", title: v.q });
+  });
+
+  // Vollbild bei Tastendruck/Klick; Zurück-Taste schließt (im TV-Modus zurück zur Übersicht)
+  function full() { const d = document.documentElement, fn = d.requestFullscreen || d.webkitRequestFullscreen; if (fn && !(document.fullscreenElement || document.webkitFullscreenElement)) { try { const p = fn.call(d); if (p && p.catch) p.catch(() => {}); } catch (e) {} } }
+  addEventListener("click", full);
+  addEventListener("keydown", (e) => {
+    if (e.key === "Escape" || e.key === "Backspace" || e.key === "GoBack" || e.key === "BrowserBack" || e.keyCode === 461 || e.keyCode === 10009) {
+      if (embedded) parent.postMessage({ type: "player-home" }, location.origin); else history.length > 1 ? history.back() : (location.href = "/umfragen");
+    } else full();
+  });
+})();
+</script>
+</body>
+</html>

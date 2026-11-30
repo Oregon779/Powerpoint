@@ -14,6 +14,10 @@ web/fernbedienung.html       Handy als Fernbedienung für den TV-Modus (/fernbed
 web/qrcode.js                QR-Code-Erzeugung (qrcode-generator 1.4.4, MIT, Kazuhiko Arase)
 web/wartung.html             Hinweisseite im Sicherheitsmodus
 web/admin.html               geheime Admin-Zentrale: Sicherheitsmodus, Live-Besucher, Sperren, Präsentationen, Protokoll
+web/umfragen.html            Live-Umfragen und Quizze erstellen und steuern (/umfragen)
+web/abstimmen.html           Abstimm-Seite fürs Publikum (/abstimmen, per QR-Code)
+web/umfrage-live.html        Großbild einer Umfrage mit Live-Balken (Beamer/Fernseher, auch im TV-Modus)
+web/poll-kit.js              gemeinsame Bausteine der Umfrage-Seiten
 web/live.js                  Lebenszeichen jeder Seite (alle 10 s): Besucherliste, Sperrseite, Admin-Nachrichten, Neuladen
 deploy/praes-wartung         Befehl zum Schalten des Sicherheitsmodus (landet in /usr/local/bin)
 web/deck-tools.js            blendet eingebaute Bedienleisten hochgeladener Dateien aus, findet die Folie
@@ -63,6 +67,20 @@ dann `sudo systemctl restart praesentationen` (die Startseite fragt dann aber no
 Geräte werden über eine zufällige Kennung im Browser erkannt (keine Konten). Wer seine Browserdaten löscht,
 erscheint als neues Gerät; gegen technisch Versierte hilft eher die IP-Sperre. Der Zustand (Sperren,
 Gerätenamen, Protokoll) liegt in `/var/lib/praesentationen/admin.json`, die Besucherliste nur im Speicher.
+
+## Live-Umfragen
+
+Unter `/umfragen` eine Umfrage oder ein Quiz (mit richtiger Antwort) erstellen. Jede Umfrage hat einen
+4-stelligen Code. Das Publikum stimmt unter `/abstimmen` ab (QR-Code im Großbild), eine Stimme pro Gerät,
+änderbar solange offen. Das Großbild (`/umfrage-live?c=CODE`) zeigt die Balken live; beim Quiz bleiben die
+Zahlen bis zum Auflösen verborgen. Auf dem Fernseher: „Auf Fernseher“ auf der Umfragen-Seite oder
+„Live-Umfrage zeigen“ in der Handy-Fernbedienung. Steuern (Start, Beenden, Auflösen) kann nur, wer die
+Umfrage erstellt hat (Schlüssel im Browser) oder der Admin. Umfragen werden nach 7 Tagen gelöscht.
+
+## Papierkorb
+
+Gelöschte Präsentationen (von Besuchern oder im Admin-Panel) landen 7 Tage im Papierkorb
+(`/var/lib/praesentationen/papierkorb`) und lassen sich im Admin-Panel wiederherstellen oder endgültig löschen.
 
 ## TV-Modus
 

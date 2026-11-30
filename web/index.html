@@ -305,7 +305,7 @@ footer { margin-top: 90px; padding: 34px 20px calc(34px + env(safe-area-inset-bo
 <div class="topbar" id="topbar">
   <nav>
     <a class="brand" href="#"><span class="logo" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3 1.5v13l11-6.5z"/></svg></span>Präsentationen</a>
-    <div class="navlinks"><a href="#alle">Alle</a><a href="#hochladen">Hochladen</a><a href="#tv">Fernseher</a><span class="live">Online</span></div>
+    <div class="navlinks"><a href="#alle">Alle</a><a href="#hochladen">Hochladen</a><a href="/umfragen">Umfragen</a><a href="#tv">Fernseher</a><span class="live">Online</span></div>
   </nav>
 </div>
 
@@ -374,6 +374,18 @@ footer { margin-top: 90px; padding: 34px 20px calc(34px + env(safe-area-inset-bo
         <p class="msg" id="msg" role="status"></p>
       </div>
     </form>
+  </section>
+
+  <section class="reveal" id="umfragen">
+    <div class="finale" style="text-align:left; padding:clamp(28px,5vw,56px)">
+      <span class="kick">Live-Umfragen</span>
+      <h2 style="font-size:clamp(30px,4.6vw,54px)">Frag dein Publikum.</h2>
+      <p style="margin:14px 0 24px; max-width:560px">Umfrage oder Quiz erstellen, auf dem Fernseher zeigen, und alle stimmen per QR-Code mit dem Handy ab. Die Balken wachsen live mit.</p>
+      <div class="cta" style="justify-content:flex-start">
+        <a class="btn primary magnetic" href="/umfragen"><svg viewBox="0 0 24 24"><path d="M3 21h4V10H3zm7 0h4V3h-4zm7 0h4v-7h-4z"/></svg>Umfrage erstellen</a>
+        <a class="btn ghost magnetic" href="/abstimmen"><svg viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>Abstimmen</a>
+      </div>
+    </div>
   </section>
 
   <section class="reveal" id="tv">
@@ -624,11 +636,11 @@ $("list").addEventListener("click", async (e) => {
   const b = e.target.closest(".del");
   if (!b) return;
   e.preventDefault();
-  if (!confirm(`„${b.dataset.title}“ wirklich löschen?`)) return;
+  if (!confirm(`„${b.dataset.title}“ löschen? Der Admin kann sie 7 Tage lang wiederherstellen.`)) return;
   const r = await fetch("/api/delete?id=" + encodeURIComponent(b.dataset.id), { method: "DELETE", headers: { "X-Device": (window.Live && Live.device) || "" } });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { toast(j.error || "Löschen fehlgeschlagen", true); return; }
-  toast(`„${b.dataset.title}“ gelöscht`);
+  toast(`„${b.dataset.title}“ in den Papierkorb verschoben`);
   load();
 });
 $("manage").addEventListener("click", () => { managing = !managing; $("manage").textContent = managing ? "Fertig" : "Bearbeiten"; load(); });

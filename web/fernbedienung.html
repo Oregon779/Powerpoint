@@ -100,6 +100,13 @@ main { max-width: 560px; margin: 0 auto; min-height: 100vh; min-height: 100dvh; 
       <button class="btn ghost" id="home">Zur Übersicht</button>
       <button class="btn ghost" id="pick">Präsentation wählen</button>
     </div>
+    <button class="btn ghost" id="pollBtn" style="width:100%">▲ Live-Umfrage zeigen</button>
+    <div class="sheet" id="pollSheet" hidden>
+      <h2>Live-Umfrage auf dem Fernseher</h2>
+      <div class="list" id="pollList"></div>
+      <div style="display:flex; gap:8px"><input class="codein" id="pollCode" inputmode="numeric" maxlength="4" placeholder="Code" style="font-size:22px; padding:10px 0 10px .3em; letter-spacing:.3em" aria-label="Umfrage-Code"><button class="btn primary" id="pollShow">Zeigen</button></div>
+      <a href="/umfragen" style="color:var(--gold-hi); font-size:14px; font-weight:700; text-decoration:none">+ Neue Umfrage erstellen</a>
+    </div>
     <div class="sheet" id="sheet" hidden>
       <h2>Auf dem Fernseher starten</h2>
       <div class="list" id="list"></div>
@@ -108,6 +115,7 @@ main { max-width: 560px; margin: 0 auto; min-height: 100vh; min-height: 100dvh; 
   </section>
 </main>
 <script src="/live.js"></script>
+<script src="/poll-kit.js"></script>
 <script>
 (function () {
   const $ = (id) => document.getElementById(id);
@@ -175,7 +183,32 @@ main { max-width: 560px; margin: 0 auto; min-height: 100vh; min-height: 100dvh; 
   press($("next"), () => send("next"));
   press($("prev"), () => send("prev"));
   $("home").addEventListener("click", () => { send("home"); setTimeout(status, 600); });
-  $("pick").addEventListener("click", () => { $("sheet").hidden = !$("sheet").hidden; if (!$("sheet").hidden) loadList(); });
+  $("pick").addEventListener("click", () => { $("sheet").hidden = !$("sheet").hidden; $("pollSheet").hidden = true; if (!$("sheet").hidden) loadList(); });
+
+  // ---------- Live-Umfragen: zeigen und (wenn auf diesem Handy erstellt) steuern ----------
+  async function loadPolls() {
+    const mine = PollKit.mine(), rows = [];
+    for (const m of mine.slice(0, 8)) {
+      const v = await PollKit.req("GET", "/api/poll/" + m.code).catch(() => null);
+      if (!v || v._status !== 200) continue;
+      const ctl = v.state === "offen" ? '<button class="btn ghost" data-pa="close" style="padding:8px 10px">■</button>'
+        : '<button class="btn ghost" data-pa="open" style="padding:8px 10px">▶</button>';
+      const rev = v.type === "quiz" && v.state !== "aufgeloest" && v.state !== "bereit" ? '<button class="btn ghost" data-pa="reveal" style="padding:8px 10px">✓</button>' : "";
+      rows.push('<div style="display:flex; gap:8px; align-items:center" data-code="' + v.code + '"><button data-show style="flex:1"><span class="n">' + v.code + "</span><b>" + PollKit.esc(v.q) + "</b></button>" + ctl + rev + "</div>");
+    }
+    $("pollList").innerHTML = rows.length ? rows.join("") : '<div style="color:var(--muted); font-size:14px">Auf diesem Handy wurde noch keine Umfrage erstellt. Code eingeben oder neue erstellen.</div>';
+  }
+  $("pollBtn").addEventListener("click", () => { $("pollSheet").hidden = !$("pollSheet").hidden; $("sheet").hidden = true; if (!$("pollSheet").hidden) loadPolls(); });
+  $("pollList").addEventListener("click", async (e) => {
+    const row = e.target.closest("[data-code]"); if (!row) return;
+    const c = row.dataset.code;
+    if (e.target.closest("[data-show]")) { send("poll", c); $("pollSheet").hidden = true; setTimeout(status, 600); return; }
+    const a = e.target.closest("[data-pa]"); if (!a) return;
+    const m = PollKit.mine().find((x) => x.code === c);
+    await PollKit.req("POST", "/api/poll/" + c + "/steuern", { action: a.dataset.pa }, m && m.host);
+    buzz(); loadPolls();
+  });
+  $("pollShow").addEventListener("click", () => { const c = $("pollCode").value.trim(); if (/^\d{4}$/.test(c)) { send("poll", c); $("pollSheet").hidden = true; setTimeout(status, 600); } });
   $("change").addEventListener("click", (e) => { e.preventDefault(); try { localStorage.removeItem("remoteCode"); } catch (x) {} location.href = "/fernbedienung"; });
 
   // Wischen über die Tasten funktioniert auch (links = weiter, rechts = zurück)

@@ -73,7 +73,24 @@ section > h2:first-child { margin-top: 0; }
 .switch[aria-checked="true"]::after { transform: translateX(26px); }
 .switch:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 3px; }
 .switch[disabled] { opacity: .5; pointer-events: none; }
-.lock.on { border-color: rgba(255,107,107,.45); background: linear-gradient(140deg, rgba(255,107,107,.12), rgba(18,26,44,.72)); }
+.lock { position: relative; overflow: hidden; padding: 20px; }
+.lock .row { gap: 14px; }
+.lock .shield { flex: none; width: 54px; height: 54px; border-radius: 17px; display: grid; place-items: center; background: rgba(110,231,168,.1); border: 1px solid rgba(110,231,168,.3); transition: background .4s, border-color .4s, box-shadow .4s; }
+.lock .shield svg { width: 26px; height: 26px; fill: var(--ok); transition: fill .4s; }
+.lock .txt { flex: 1; min-width: 0; }
+.lock .txt b { font-size: 18px; }
+.lock .since { display: block; margin-top: 3px; font-size: 12px; color: var(--muted); }
+.lock.on { border-color: rgba(255,107,107,.5); background: radial-gradient(420px 160px at 0% 0%, rgba(255,65,85,.22), transparent 70%), linear-gradient(140deg, rgba(60,14,24,.85), rgba(18,26,44,.72)); }
+.lock.on::before { content: ""; position: absolute; inset: -1px; border-radius: 22px; padding: 1px; pointer-events: none;
+  background: conic-gradient(from var(--a, 0deg), transparent 0 65%, rgba(255,138,150,.9) 80%, transparent 95%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: lockspin 4s linear infinite; }
+@property --a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@keyframes lockspin { to { --a: 360deg; } }
+.lock.on .shield { background: rgba(255,65,85,.16); border-color: rgba(255,138,150,.5); box-shadow: 0 0 30px rgba(255,65,85,.45); animation: lockglow 2.4s ease-in-out infinite; }
+.lock.on .shield svg { fill: #FFB3BB; }
+@keyframes lockglow { 50% { box-shadow: 0 0 50px rgba(255,65,85,.7); } }
+.lock .preview { display: inline-block; margin-top: 12px; font-size: 13px; font-weight: 700; color: var(--gold-hi); text-decoration: none; }
+.lock .preview:hover { text-decoration: underline; }
 
 /* Knöpfe & Felder */
 .btn { all: unset; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 11px 16px; border-radius: 13px; font-size: 14px; font-weight: 700; touch-action: manipulation; transition: filter .15s, transform .1s; }
@@ -154,9 +171,11 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 13px; color: var(
   <section data-pane="start" hidden>
     <div class="card lock" id="lockCard">
       <div class="row">
-        <div><b>Sicherheitsmodus</b><span id="lockLabel">…</span></div>
+        <span class="shield" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 1 3 5v6c0 5.6 3.8 10.7 9 12 5.2-1.3 9-6.4 9-12V5zm0 6a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1-3 0v-4A1.5 1.5 0 0 1 12 7m0 8.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3"/></svg></span>
+        <div class="txt"><b>Sicherheitsmodus</b><span id="lockLabel">…</span><span class="since" id="lockSince"></span></div>
         <button class="switch danger" id="lockSw" role="switch" aria-checked="false" aria-label="Sicherheitsmodus"></button>
       </div>
+      <a class="preview" href="/wartung.html" target="_blank" rel="noopener">Sperrseite ansehen ↗</a>
     </div>
     <h2>Jetzt gerade</h2>
     <div class="stats">
@@ -264,6 +283,10 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 13px; color: var(
     $("lockSw").setAttribute("aria-checked", String(d.wartung));
     $("lockCard").classList.toggle("on", d.wartung);
     $("lockLabel").textContent = d.wartung ? "AN: Besucher sehen nur die Sperrseite" : "aus: Webseite ist normal erreichbar";
+    if (d.wartung && d.wartung_seit) {
+      const t = new Date(d.wartung_seit * 1000);
+      $("lockSince").textContent = "seit " + t.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " Uhr · " + dur(d.wartung_seit);
+    } else $("lockSince").textContent = "";
     $("sOnline").textContent = d.stats.online; $("sToday").textContent = d.stats.today; $("sPres").textContent = d.stats.presentations;
     $("sBlocked").textContent = d.blocked.device.length + d.blocked.ip.length;
     $("swUpload").setAttribute("aria-checked", String(d.settings.upload !== false));

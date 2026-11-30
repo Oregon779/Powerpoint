@@ -138,6 +138,14 @@ def log_event(kind, text, dev="", ip="", admin=False):
         state_save()
 
 
+def wartung_since():
+    """Seit wann der Sicherheitsmodus an ist (Zeitstempel der Schalter-Datei), sonst None."""
+    try:
+        return os.path.getmtime(FLAG)
+    except OSError:
+        return None
+
+
 def blocked(dev, ip):
     b = STATE["blocked"]
     return (dev and dev in b["device"]) or (ip and ip in b["ip"])
@@ -313,7 +321,7 @@ class Handler(BaseHTTPRequestHandler):
             RELOAD.discard(dev)
             if reload_now:
                 s["booted"] = now + 1
-            return self.reply(200, {"blocked": bool(blocked(dev, ip)), "wartung": os.path.exists(FLAG),
+            return self.reply(200, {"blocked": bool(blocked(dev, ip)), "wartung": os.path.exists(FLAG), "wartung_seit": wartung_since(),
                                     "settings": STATE["settings"], "message": msg, "dm": dm, "reload": reload_now})
 
     # ----- Admin-Zentrale -----
@@ -333,7 +341,7 @@ class Handler(BaseHTTPRequestHandler):
             pres = [dict(i, views=STATE["views"].get(i["id"], 0)) for i in read_list()]
             blk = {t: [dict(v, value=k, label=STATE["labels"].get(k, "") if t == "device" else "") for k, v in STATE["blocked"][t].items()]
                    for t in ("device", "ip")}
-            return self.reply(200, {"wartung": os.path.exists(FLAG), "settings": STATE["settings"], "message": STATE["message"],
+            return self.reply(200, {"wartung": os.path.exists(FLAG), "wartung_seit": wartung_since(), "settings": STATE["settings"], "message": STATE["message"],
                                     "sessions": sessions, "blocked": blk, "presentations": pres, "log": STATE["log"][-120:][::-1],
                                     "me": me, "my_ip": my_ip,
                                     "stats": {"online": sum(1 for x in sessions if x["online"]), "today": visitors_today, "presentations": len(pres)}})
